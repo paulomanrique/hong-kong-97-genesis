@@ -200,6 +200,21 @@ INTRO_TXT = {  # [pagina 2..5][idioma]
 
 def save(scr: Screen, name: str, **kw) -> None:
     scr.render(**kw).save(OUT / f"{name}.png")
+    # camadas separadas p/ o Mega Drive: foto (BG1+BG2) e texto (BG3).
+    # texto sai com fundo magenta = cor transparente p/ rescomp.
+    (OUT / "layers").mkdir(exist_ok=True)
+    photo = scr.render(bg3=False)
+    photo.save(OUT / "layers" / f"{name}_photo.png")
+    txt = scr.render(bg1=False, bg2=False, bg3=True)
+    px = txt.load()
+    from PIL import Image
+    mag = Image.new("RGB", txt.size, (255, 0, 255))
+    mpx = mag.load()
+    for y in range(txt.height):
+        for x in range(txt.width):
+            if px[x, y] != (0, 0, 0):
+                mpx[x, y] = px[x, y]
+    mag.save(OUT / "layers" / f"{name}_text.png")
     print(f"{name}.png")
 
 

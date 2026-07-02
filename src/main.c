@@ -1,0 +1,221 @@
+// Hong Kong 97 — port para Mega Drive (SGDK), reimplementado a partir
+// do disassembly da ROM SNES (docs/mapping.md e disasm/hk97_trace.asm).
+//
+// Fluxo original: RESET -> titulo/idioma/historia (uma vez) ->
+//   loop { paginas intro -> gameplay -> game over }.
+// Video: H32 (256x224), foto no plano B (PAL0), texto no plano A (PAL2),
+// sprites PAL1, HUD/digitos PAL3.
+#include <genesis.h>
+#include "resources.h"
+#include "main.h"
+
+u16 g_lang;                       // 0=ja 1=zh 2=en (3=CM -> telas extra)
+
+u16 g_tileNext;                   // alocador sequencial de tiles VRAM
+
+void screenClear(void)
+{
+    VDP_clearPlane(BG_A, TRUE);
+    VDP_clearPlane(BG_B, TRUE);
+    g_tileNext = TILE_USER_INDEX;
+}
+
+void drawPhoto(const Image *img)
+{
+    PAL_setPalette(PAL0, img->palette->data, DMA);
+    VDP_drawImageEx(BG_B, img, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE,
+                                              g_tileNext), 0, 0, FALSE, TRUE);
+    g_tileNext += img->tileset->numTile;
+}
+
+void drawText(const Image *img)
+{
+    PAL_setPalette(PAL2, img->palette->data, DMA);
+    VDP_drawImageEx(BG_A, img, TILE_ATTR_FULL(PAL2, TRUE, FALSE, FALSE,
+                                              g_tileNext), 0, 0, FALSE, TRUE);
+    g_tileNext += img->tileset->numTile;
+}
+
+// $C8E3: espera N frames ou botao (0xFFFF = so botao). TRUE se botao.
+bool waitFramesOrButton(u16 frames)
+{
+    JOY_update();
+    u16 prev = JOY_readJoypad(JOY_1);
+    while (frames)
+    {
+        SYS_doVBlankProcess();
+        JOY_update();
+        u16 now = JOY_readJoypad(JOY_1);
+        u16 pressed = now & ~prev;
+        prev = now;
+        if (pressed & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))
+            return TRUE;
+        if (frames != 0xFFFF)
+            frames--;
+    }
+    return FALSE;
+}
+
+// captura o estado atual das 4 paletas e faz fade-in a partir do preto
+void showFadeIn(void)
+{
+    u16 cols[64];
+    u16 black[64];
+    PAL_getColors(0, cols, 64);
+    memset(black, 0, sizeof(black));
+    PAL_setColors(0, black, 64, CPU);
+    PAL_fadeIn(0, 63, cols, 15, FALSE);
+}
+
+void showFadeOut(void)
+{
+    PAL_fadeOut(0, 63, 15, FALSE);
+}
+
+// -------------------------------------------------- titulo / idioma
+static const Image *const STORY_TXT[3][3] = {
+    { &txt_s1_l0, &txt_s2_l0, &txt_s3_l0 },
+    { &txt_s1_l1, &txt_s2_l1, &txt_s3_l1 },
+    { &txt_s1_l2, &txt_s2_l2, &txt_s3_l2 },
+};
+
+static void showLang3Screens(void)
+{
+    static const Image *const ph[2] = { &img_lang3a, &img_lang3b };
+    static const Image *const tx[2] = { &txt_lang3a, &txt_lang3b };
+    for (u16 i = 0; i < 2; i++)
+    {
+        screenClear();
+        drawPhoto(ph[i]);
+        drawText(tx[i]);
+        showFadeIn();
+        waitFramesOrButton(0xFFFF);
+        showFadeOut();
+    }
+}
+
+static u16 languageSelect(void)
+{
+    // MENU_CURSOR ($BD01): [?, n, X,Y0, X,Y1, X,Y2, X,Y3]
+    screenClear();
+    drawText(&txt_lang);
+    PAL_setPalette(PAL1, pal_sprites.data, DMA);
+    Sprite *cur = SPR_addSprite(&spr_a0D, MENU_CURSOR[2] - 8,
+                                MENU_CURSOR[3] - 8,
+                                TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+    showFadeIn();
+    s16 row = 0;
+    u16 prev = JOY_readJoypad(JOY_1);
+    u16 animT = 0, animF = 0;
+    while (TRUE)
+    {
+        JOY_update();
+        u16 now = JOY_readJoypad(JOY_1);
+        u16 pressed = now & ~prev;
+        prev = now;
+        if (pressed & BUTTON_UP)    row = (row + 3) & 3;
+        if (pressed & BUTTON_DOWN)  row = (row + 1) & 3;
+        if (pressed & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))
+            break;
+        SPR_setPosition(cur, MENU_CURSOR[2] - 8,
+                        MENU_CURSOR[3 + row * 2] - 8);
+        if (++animT >= 8) { animT = 0; animF ^= 1; SPR_setFrame(cur, animF); }
+        SPR_update();
+        SYS_doVBlankProcess();
+    }
+    SPR_releaseSprite(cur);
+    SPR_update();
+    showFadeOut();
+    return row;
+}
+
+static void titleSequence(void)
+{
+    u16 row = languageSelect();
+    if (row == 3)                      // "CM": telas extra e cai p/ ja
+    {
+        showLang3Screens();
+        row = 0;
+    }
+    g_lang = row;
+    // 3 paginas de historia (texto puro, avanca com botao)
+    for (u16 p = 0; p < 3; p++)
+    {
+        screenClear();
+        drawText(STORY_TXT[g_lang][p]);
+        showFadeIn();
+        waitFramesOrButton(0xFFFF);
+        showFadeOut();
+    }
+}
+
+// -------------------------------------------------- paginas intro
+static void introPages(void)
+{
+    static const Image *const photos[5] = {
+        &img_intro1, &img_intro2, &img_intro3, &img_intro4, &img_intro5
+    };
+    const Image *const txts[5][3] = {
+        { &txt_i1, &txt_i1, &txt_i1 },
+        { &txt_i2_l0, &txt_i2_l1, &txt_i2_l2 },
+        { &txt_i3_l0, &txt_i3_l1, &txt_i3_l2 },
+        { &txt_i4_l0, &txt_i4_l1, &txt_i4_l2 },
+        { &txt_i5_l0, &txt_i5_l1, &txt_i5_l2 },
+    };
+    // pagina 1: 600 frames ou botao; botao liga modo manual ($C0BF)
+    bool manual = FALSE;
+    for (u16 p = 0; p < 5; p++)
+    {
+        screenClear();
+        drawPhoto(photos[p]);
+        drawText(txts[p][g_lang]);
+        showFadeIn();
+        u16 wait = (p == 0) ? 600 : (manual ? 0xFFFF : 240);
+        if (waitFramesOrButton(wait))
+            manual = TRUE;
+        showFadeOut();
+    }
+}
+
+// -------------------------------------------------- game over
+static void gameOverScreens(void)
+{
+    screenClear();
+    drawPhoto(&img_gover);
+    drawText(&txt_gover1);
+    showFadeIn();
+    waitFramesOrButton(0xFFFF);
+    showFadeOut();
+    static const Image *const tx[2] = { &txt_gover2, &txt_gover3 };
+    for (u16 i = 0; i < 2; i++)
+    {
+        screenClear();
+        drawText(tx[i]);
+        showFadeIn();
+        waitFramesOrButton(0xFFFF);
+        showFadeOut();
+    }
+}
+
+int main(bool hard)
+{
+    (void) hard;
+    VDP_setScreenWidth256();
+    VDP_setScreenHeight224();
+    SPR_init();
+    JOY_init();
+
+    // musica: unico audio do jogo, loop infinito desde o boot
+    SND_PCM_loadDriver(TRUE);
+    SND_PCM_startPlay(snd_music, sizeof(snd_music), SOUND_PCM_RATE_16000,
+                      SOUND_PAN_CENTER, TRUE);
+
+    titleSequence();
+    while (TRUE)
+    {
+        introPages();
+        runGame();
+        gameOverScreens();
+    }
+    return 0;
+}
