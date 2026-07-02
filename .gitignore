@@ -10,11 +10,15 @@ out/
 # Ferramentas baixadas
 tools/diz/
 tools/blastem/
+tools/bizhawk/
+tools/mesen/
 
 # Assets gerados a partir da ROM (gerados em build por tools/)
 res/gfx/
 res/music/
 res/sfx/
+res/md/
+src/game_tables.h
 
 # Python
 __pycache__/
