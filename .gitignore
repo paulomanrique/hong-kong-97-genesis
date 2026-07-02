@@ -1,0 +1,21 @@
+# ROM original e dados extraídos dela — nunca versionar
+work/
+disasm/
+*.sfc
+*.smc
+
+# Saída de build SGDK
+out/
+
+# Ferramentas baixadas
+tools/diz/
+tools/blastem/
+
+# Assets gerados a partir da ROM (gerados em build por tools/)
+res/gfx/
+res/music/
+res/sfx/
+
+# Python
+__pycache__/
+*.pyc
