@@ -9,6 +9,13 @@ IMAGE bg_game2 "md/gamebg2.png" BEST
 IMAGE bg_game3 "md/gamebg3.png" BEST
 IMAGE bg_game4 "md/gamebg4.png" BEST
 IMAGE bg_game5 "md/gamebg5.png" BEST
+// paletas cruas (sem o subtract de COLDATA) p/ o flash do boss
+PALETTE pal_raw0 "md/gamebg0_rawpal.png"
+PALETTE pal_raw1 "md/gamebg1_rawpal.png"
+PALETTE pal_raw2 "md/gamebg2_rawpal.png"
+PALETTE pal_raw3 "md/gamebg3_rawpal.png"
+PALETTE pal_raw4 "md/gamebg4_rawpal.png"
+PALETTE pal_raw5 "md/gamebg5_rawpal.png"
 
 // ---- fotos das telas
 IMAGE img_intro1 "md/intro1_photo.png" BEST

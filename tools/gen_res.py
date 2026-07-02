@@ -56,12 +56,24 @@ def main() -> int:
     MD.mkdir(parents=True, exist_ok=True)
     rom = load_rom()
 
-    # ---- fundos do jogo (ja 16 cores exatas) e fotos de telas
+    # ---- fundos do jogo (16 cores exatas). Durante o gameplay o original
+    # subtrai COLDATA (R=24,G=16,B=8 em 5 bits) do BG2 (CGADSUB $82) —
+    # baka a subtracao na paleta. A paleta crua vira strip PNG p/ o flash
+    # do boss (que modula essa subtracao).
+    SUB = (24 * 8, 16 * 8, 8 * 8)
     photos = ["gamebg0", "gamebg1", "gamebg2", "gamebg3", "gamebg4",
               "gamebg5"]
     for name in photos:
         img = Image.open(GFX / f"{name}.png")
-        to_indexed(img, 16, False).save(MD / f"{name}.png")
+        idx = to_indexed(img, 16, False)
+        pal = idx.getpalette()[:48]
+        raw = Image.new("P", (16, 1))
+        raw.putpalette(pal + [0] * (768 - 48))
+        raw.putdata(list(range(16)))
+        raw.save(MD / f"{name}_rawpal.png")
+        dark = [max(0, v - SUB[i % 3]) for i, v in enumerate(pal)]
+        idx.putpalette(dark + [0] * (768 - 48))
+        idx.save(MD / f"{name}.png")
     screens = ["intro1", "intro2_l0", "intro3_l0", "intro4_l0", "intro5_l0",
                "lang3_1", "lang3_2", "gameover1"]
     for name in screens:

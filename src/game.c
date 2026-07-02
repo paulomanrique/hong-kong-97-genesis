@@ -8,6 +8,9 @@
 #include "main.h"
 
 #define MAXOBJ        20
+#ifndef BOSS_KILLS
+#define BOSS_KILLS    30           // $0ED4 >= 0x1E no original
+#endif
 #define PSTATE_ALIVE  0
 #define PSTATE_DEAD   1
 #define PSTATE_FLICK  2
@@ -48,6 +51,10 @@ static const SpriteDefinition *const ANIM_SPR[17] = {
 static const Image *const GAMEBG[6] = {
     &bg_game0, &bg_game1, &bg_game2, &bg_game3, &bg_game4, &bg_game5
 };
+static const Palette *const GAMEBG_RAW[6] = {
+    &pal_raw0, &pal_raw1, &pal_raw2, &pal_raw3, &pal_raw4, &pal_raw5
+};
+static u16 curBg;                  // fundo da partida atual
 
 // anim por tipo (dos ObjInit_* do disasm)
 static const u8 TYPE_ANIM[15] = {
@@ -151,13 +158,11 @@ static void spawner(void)
     if (bossActive || pstate == PSTATE_DEAD)
         return;
     if (spawnDelay) { spawnDelay--; return; }
-    if (kills >= 30)
+    if (kills >= BOSS_KILLS)
     {
         kills = 0;
         bossActive = TRUE;
-        Obj *b = spawn(5, 0x80, 0x80);
-        if (b)
-            b->st0 = -30;          // fase de "aparicao" piscando
+        spawn(5, 0x80, 0x80);      // inicia no estado 0 (flash-in)
         return;
     }
     u16 xi = seqX;
@@ -276,12 +281,15 @@ static void shotHit(Obj *e)
         }
         break;
     case 5:
+        if (e->st0 == 0 || e->st0 == 6)
+            break;                     // sem dano no flash-in / morrendo
         if (--e->hp == 0)
         {
             pending += 100;
-            bossActive = FALSE;
+            bossActive = FALSE;        // spawner volta ja ($0ECC=0)
             spawn(13, e->x, e->y);
-            kill(e);
+            e->st0 = 6;                // estado de morte (pisca e some)
+            e->st1 = 0;
         }
         break;
     }
@@ -292,6 +300,19 @@ static bool overlap(s16 ax, s16 ay, u16 aw, u16 ah,
 {
     return abs(ax - bx) * 2 < (s16) (aw + bw)
         && abs(ay - by) * 2 < (s16) (ah + bh);
+}
+
+// $A526: boss varre X entre 0x30 e 0xD0, 1px/frame
+static void bossSweep(Obj *o)
+{
+    if (o->st2 == 0)
+    {
+        if (--o->x <= 0x30) o->st2 = 1;
+    }
+    else
+    {
+        if (++o->x >= 0xD0) o->st2 = 0;
+    }
 }
 
 static void updateObj(Obj *o)
@@ -339,25 +360,74 @@ static void updateObj(Obj *o)
             o->st0 = 0;
         if (o->y >= 0x100) { kill(o); return; }
         break;
-    case 5:                            // boss
-        if (o->st0 < 0)                // aparicao piscando
+    case 5:                            // boss ($A355..$A525)
+        // st0: 0=flash-in 1=paira 2=espera 3=mergulho 4=fundo 5=sobe
+        //      6=morrendo; st1 = timer/indice; st2 = direcao X
+        switch (o->st0)
         {
-            o->st0++;
-            SPR_setVisibility(o->spr, (o->st0 & 2) ? HIDDEN : VISIBLE);
+        case 0:                        // flash COLDATA + pisca 0x1E frames
+            o->st1++;
+            SPR_setVisibility(o->spr, (o->st1 & 2) ? HIDDEN : VISIBLE);
+            PAL_setPalette(PAL0, (o->st1 & 2)
+                           ? GAMEBG_RAW[curBg]->data
+                           : GAMEBG[curBg]->palette->data, DMA);
+            if (o->st1 >= 0x1E)
+            {
+                PAL_setPalette(PAL0, GAMEBG[curBg]->palette->data, DMA);
+                SPR_setVisibility(o->spr, VISIBLE);
+                o->st0 = 1;
+            }
             return;
-        }
-        SPR_setVisibility(o->spr, VISIBLE);
-        if (o->st0 < 32)               // descida pela tabela
-        {
-            o->y += BOSS_DESC[o->st0];
-            o->st0++;
-        }
-        else                           // persegue player no X
-        {
-            s16 d = (px >= o->x) ? 1 : -1;
-            o->x += d;
+        case 1:                        // paira: ping-pong X 0x30..0xD0
+            bossSweep(o);
             if (abs(px - o->x) < 0x18)
-                o->x += d * 3;
+            {
+                o->st0 = 2;
+                o->st1 = 0x1E;
+            }
+            break;
+        case 2:                        // prestes a mergulhar (segue varrendo)
+            bossSweep(o);
+            if (--o->st1 == 0)
+            {
+                o->st0 = 3;
+                o->st1 = 0;
+            }
+            break;
+        case 3:                        // mergulho pela curva $A4B7
+            o->y += BOSS_DESC[o->st1];
+            if (o->st1 < 0x10)
+                o->st1++;
+            if (o->y >= 0xDC)
+            {
+                o->y = 0xDC;
+                o->st0 = 4;
+                o->st1 = 0x3C;
+            }
+            break;
+        case 4:                        // pausa no fundo
+            if (--o->st1 == 0)
+                o->st0 = 5;
+            break;
+        case 5:                        // sobe de volta ao hover
+            o->y -= 1;
+            if (o->y <= 0x80)
+            {
+                o->y = 0x80;
+                o->st0 = 1;
+            }
+            break;
+        case 6:                        // morte: pisca 0x78 frames descendo
+            o->st1++;
+            SPR_setVisibility(o->spr, (o->st1 & 1) ? HIDDEN : VISIBLE);
+            if (o->st1 & 1)
+                o->y += 1;
+            if (o->st1 >= 0x78)
+            {
+                kill(o);
+                return;
+            }
+            break;
         }
         break;
     case 7: case 8:                    // itens: descem 1px ate 0xE0
@@ -417,8 +487,9 @@ static void collisions(void)
         if (h && pstate == PSTATE_ALIVE
             && overlap(px, py, pw, ph, o->x, o->y, ow, oh))
         {
-            if (o->type != 5 || o->st0 >= 32)
-                playerHit(h == 1 ? 1 : h - 1 + 1, o);   // 1..4
+            // boss so machuca fora do flash-in/morte ($0ECE)
+            if (o->type != 5 || (o->st0 >= 1 && o->st0 <= 5))
+                playerHit(h, o);       // 1..4
         }
         // tiro x inimigo
         if (o->type == 2 || o->type == 3 || o->type == 4
@@ -449,7 +520,8 @@ static void collisions(void)
 void runGame(void)
 {
     screenClear();
-    drawPhoto(GAMEBG[bgRound]);
+    curBg = bgRound;
+    drawPhoto(GAMEBG[curBg]);
     bgRound = (bgRound + 1) % 6;
     drawText(&txt_hud);
     PAL_setPalette(PAL1, pal_sprites.data, DMA);
@@ -513,3 +585,9 @@ void runGame(void)
     SPR_update();
     showFadeOut();
 }
+
+
+
+
+
+
