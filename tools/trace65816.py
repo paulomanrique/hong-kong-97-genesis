@@ -227,6 +227,8 @@ def main() -> int:
         # Obs.: no objeto tipo 6 (cursor de menu) esses campos apontam para
         # DADOS ($BD01 = tabela de posicoes do cursor), nao codigo.
         extra.append(("Obj5Main", 0x80A355, True, True))
+        # retorno empilhado por PEA antes do JML p/ handler (montagem OAM)
+        extra.append(("DrawObj", 0x8085CD, False, False))  # PEA $85CC -> RTL +1
         boff = lorom_to_file(OBJ_BANK_TAB | 0x800000)
         aoff = lorom_to_file(OBJ_ADDR_TAB | 0x800000)
         for i in range(OBJ_NTYPES):
