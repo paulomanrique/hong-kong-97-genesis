@@ -19,7 +19,9 @@ void screenClear(void)
 {
     VDP_clearPlane(BG_A, TRUE);
     VDP_clearPlane(BG_B, TRUE);
-    g_tileNext = TILE_USER_INDEX;
+    // base 16 (nao usamos a fonte do sistema): fotos completas chegam a
+    // ~896 tiles e precisam caber antes da regiao do sprite engine
+    g_tileNext = 16;
     memset(g_palTarget, 0, sizeof(g_palTarget));
 }
 

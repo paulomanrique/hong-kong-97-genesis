@@ -55,8 +55,10 @@ def main() -> int:
         tiles = decompress(rom, tiles_a)
         shadow = make_shadow(rom, [(PAL_BASE, 0), (pal_a, palline * 0x20)])
         pal = bgr555_palette(shadow)
-        tmap = seq_map(32 * 28, 0x200 | (palline << 10))
-        img = render_map(tiles, tmap, pal, 32, 28, tile_base_word=0x2000)
+        # como no jogo (rect $B757): indice de tile = posicao (0..0x37F),
+        # relativo a base de chars do BG2 — indices cabem nos 10 bits.
+        tmap = seq_map(32 * 28, palline << 10)
+        img = render_map(tiles, tmap, pal, 32, 28, tile_base_word=0)
         img.save(OUT / f"{name}.png")
         print(f"{name}.png  ({len(tiles):#x} bytes de tiles)")
 
