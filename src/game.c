@@ -1,15 +1,15 @@
-// Gameplay do HK97, reimplementado do disassembly (docs/mapping.md).
-// Tipos de objeto originais:
-//   1 tiro; 2/3/4 inimigos (+5); 5 boss 32HP (+100); 7 item fatal (corpo);
-//   8 item inofensivo (pisca); 9 veiculo 8HP da direita (+50); A bala;
-//   B item caindo (visual); C corpo do player; D explosao grande; E fragmento.
+// HK97 gameplay, reimplemented from the disassembly (docs/mapping.md).
+// Original object types:
+//   1 shot; 2/3/4 enemies (+5); 5 boss 32HP (+100); 7 fatal item (corpse);
+//   8 harmless item (blinks); 9 8HP vehicle from the right (+50); A bullet;
+//   B falling item (visual); C player corpse; D large explosion; E fragment.
 #include <genesis.h>
 #include "resources.h"
 #include "main.h"
 
 #define MAXOBJ        20
 #ifndef BOSS_KILLS
-#define BOSS_KILLS    30           // $0ED4 >= 0x1E no original
+#define BOSS_KILLS    30           // $0ED4 >= 0x1E in the original
 #endif
 #define PSTATE_ALIVE  0
 #define PSTATE_DEAD   1
@@ -17,32 +17,32 @@
 
 typedef struct
 {
-    u8 type;            // 0 = slot livre
+    u8 type;            // 0 = free slot
     u8 anim, frame;
     u8 ftimer;
-    s16 x, y;           // centro
+    s16 x, y;           // center
     s16 hp;
-    s16 st0, st1, st2;  // estado por tipo
+    s16 st0, st1, st2;  // per-type state
     Sprite *spr;
 } Obj;
 
 static Obj objs[MAXOBJ];
-static s16 px, py;                 // player (centro)
+static s16 px, py;                 // player (center)
 static u8 pstate;
-static u16 pflicker;               // frames restantes piscando
+static u16 pflicker;               // frames left blinking
 static u8 panim;
-static u16 shots;                  // tiros ativos (max 4)
-static u16 kills;                  // p/ boss a cada 30
+static u16 shots;                  // active shots (max 4)
+static u16 kills;                  // toward the boss every 30
 static bool bossActive;
 static u16 deathTimer;
-static u8 digits[9];               // placar BCD (base 9, como o original!)
-static u16 pending;                // pontos pendentes (+1/frame no placar)
+static u8 digits[9];               // BCD score (base 9, like the original!)
+static u16 pending;                // pending points (+1/frame into the score)
 static u16 spawnDelay;
 static u16 seqX, seqT, seq9, seqDrop;
 static Sprite *pspr;
-static u16 bgRound;                // fundo avanca a cada partida ($1253)
-static u16 digitTiles;             // indice VRAM do tileset de digitos
-static u16 turboT;                 // cadencia do turbo do modo cheteiro
+static u16 bgRound;                // background advances each run ($1253)
+static u16 digitTiles;             // VRAM index of the digit tileset
+static u16 turboT;                 // cheat-mode turbo cadence
 
 static const SpriteDefinition *const ANIM_SPR[17] = {
     &spr_a00, &spr_a01, &spr_a02, &spr_a03, &spr_a04, &spr_a05,
@@ -55,9 +55,9 @@ static const Image *const GAMEBG[6] = {
 static const Palette *const GAMEBG_RAW[6] = {
     &pal_raw0, &pal_raw1, &pal_raw2, &pal_raw3, &pal_raw4, &pal_raw5
 };
-static u16 curBg;                  // fundo da partida atual
+static u16 curBg;                  // current run's background
 
-// anim por tipo (dos ObjInit_* do disasm)
+// anim per type (from the disasm's ObjInit_*)
 static const u8 TYPE_ANIM[15] = {
     0x0A, 0x09, 0x03, 0x04, 0x05, 0x01, 0x0D, 0x0D,
     0x0E, 0x00, 0x08, 0x06, 0x06, 0x06, 0x06
@@ -100,7 +100,7 @@ static void kill(Obj *o)
     o->type = 0;
 }
 
-// avanca anim; TRUE quando a anim completou um ciclo
+// advance the anim; TRUE when the anim completed a cycle
 static bool animStep(Obj *o)
 {
     if (--o->ftimer)
@@ -118,10 +118,10 @@ static bool animStep(Obj *o)
     return done;
 }
 
-// ---------------------------------------------------------- placar
+// ---------------------------------------------------------- score
 static void drawDigits(void)
 {
-    // digito i em (col 28-2i, row 1), 2x2 tiles do tileset ts_digits
+    // digit i at (col 28-2i, row 1), 2x2 tiles from the ts_digits tileset
     for (u16 i = 0; i < 9; i++)
     {
         u16 d = digits[i];
@@ -139,13 +139,13 @@ static void scoreTick(void)
     if (!pending)
         return;
     pending--;
-    // carry em 9 (e o bug do digito 3->4), fiel ao $B484
+    // carry at 9 (and the digit 3->4 bug), faithful to $B484
     u8 *d = digits;
     d[0]++;
     if (d[0] == 9) { d[0] = 0; d[1]++;
     if (d[1] == 9) { d[1] = 0; d[2]++;
     if (d[2] == 9) { d[2] = 0; d[3]++;
-    if (d[3] == 9) { d[3] = 0; d[3]++;          // (sic) bug do original
+    if (d[3] == 9) { d[3] = 0; d[3]++;          // (sic) original bug
     if (d[4] == 9) { d[4] = 0; d[5]++;
     if (d[5] == 9) { d[5] = 0; d[6]++;
     if (d[6] == 9) { d[6] = 0; d[7]++;
@@ -163,7 +163,7 @@ static void spawner(void)
     {
         kills = 0;
         bossActive = TRUE;
-        spawn(5, 0x80, 0x80);      // inicia no estado 0 (flash-in)
+        spawn(5, 0x80, 0x80);      // starts in state 0 (flash-in)
         return;
     }
     u16 xi = seqX;
@@ -191,7 +191,7 @@ static void dropItem(s16 x, s16 y)
     u8 v = ITEM_DROPS[seqDrop];
     seqDrop = (seqDrop + 1) % sizeof(ITEM_DROPS);
     if (v)
-        spawn(v + 6, x, y);        // 1 -> tipo 7 (fatal!), 2 -> tipo 8
+        spawn(v + 6, x, y);        // 1 -> type 7 (fatal!), 2 -> type 8
 }
 
 // ---------------------------------------------------------- updates
@@ -222,7 +222,7 @@ static void updatePlayer(u16 held, u16 pressed)
         spawn(1, px, py);
         shots++;
     }
-    // turbo do cheteiro: segurando A, metralha (1 tiro a cada 4 frames)
+    // cheat turbo: holding A, rapid-fires (one shot every 4 frames)
     if (g_cheat && (held & BUTTON_A) && shots < 4 && !(turboT & 3))
     {
         spawn(1, px, py);
@@ -241,23 +241,23 @@ static void updatePlayer(u16 held, u16 pressed)
 
 static void playerHit(u8 mode, Obj *src)
 {
-    if (g_cheat)                       // cheteiro e invencivel
+    if (g_cheat)                       // cheat mode is invincible
         return;
     if (pstate != PSTATE_ALIVE)
         return;
     switch (mode)
     {
-    case 1:                            // morte imediata
+    case 1:                            // immediate death
         pstate = PSTATE_DEAD;
         deathTimer = 1;
         break;
-    case 2:                            // tipo 7: corpo no lugar do inimigo
+    case 2:                            // type 7: corpse in the enemy's place
         pstate = PSTATE_DEAD;
         deathTimer = 0;
-        spawn(12, src->x, src->y);     // tipo C: corpo -> timer no fim
+        spawn(12, src->x, src->y);     // type C: corpse -> timer on finish
         kill(src);
         break;
-    case 3:                            // tipo 8: so pisca 480 frames
+    case 3:                            // type 8: just blinks 480 frames
         pstate = PSTATE_FLICK;
         pflicker = 480;
         kill(src);
@@ -277,7 +277,7 @@ static void shotHit(Obj *e)
         kills++;
         pending += 5;
         dropItem(e->x, e->y);
-        spawn(11, e->x, e->y);         // tipo B: explosao pequena
+        spawn(11, e->x, e->y);         // type B: small explosion
         kill(e);
         break;
     case 9:
@@ -286,26 +286,26 @@ static void shotHit(Obj *e)
             kills++;
             pending += 50;
             dropItem(e->x, e->y);
-            spawn(13, e->x, e->y);     // tipo D: explosao grande
+            spawn(13, e->x, e->y);     // type D: large explosion
             kill(e);
         }
         break;
     case 5:
         if (e->st0 == 0 || e->st0 == 6)
-            break;                     // sem dano no flash-in / morrendo
+            break;                     // no damage during flash-in / dying
         if (--e->hp == 0)
         {
             pending += 100;
-            bossActive = FALSE;        // spawner volta ja ($0ECC=0)
+            bossActive = FALSE;        // spawner returns at once ($0ECC=0)
             spawn(13, e->x, e->y);
-            e->st0 = 6;                // estado de morte (pisca e some)
+            e->st0 = 6;                // death state (blinks and vanishes)
             e->st1 = 0;
         }
         break;
     }
 }
 
-// AABB com as bordas por-anim do original (tabela [$3E], ver gen_tables)
+// AABB with the original's per-anim edges (table [$3E], see gen_tables)
 static bool overlap(s16 ax, s16 ay, u8 aa, s16 bx, s16 by, u8 ba)
 {
     return ax - ANIM_HB_L[aa] < bx + ANIM_HB_R[ba]
@@ -314,7 +314,7 @@ static bool overlap(s16 ax, s16 ay, u8 aa, s16 bx, s16 by, u8 ba)
         && by - ANIM_HB_T[ba] < ay + ANIM_HB_B[aa];
 }
 
-// $A526: boss varre X entre 0x30 e 0xD0, 1px/frame
+// $A526: boss sweeps X between 0x30 and 0xD0, 1px/frame
 static void bossSweep(Obj *o)
 {
     if (o->st2 == 0)
@@ -332,24 +332,24 @@ static void updateObj(Obj *o)
     bool done = animStep(o);
     switch (o->type)
     {
-    case 1:                            // tiro: sobe 4px
+    case 1:                            // shot: rises 4px
         o->y -= 4;
         if (o->y < -8) { shots--; kill(o); return; }
         break;
-    case 2:                            // desce 1px
+    case 2:                            // falls 1px
         o->y += 1;
         if (o->y >= 0x100) { kill(o); return; }
         break;
-    case 3:                            // desce 2px, oscila e atira
+    case 3:                            // falls 2px, oscillates and shoots
         o->y += 2;
         {
-            // $A652: persegue player X via indice de velocidade
+            // $A652: chases the player's X via a speed index
             if (px >= o->x) { if (o->st0 < 0x1B) o->st0++; }
             else            { if (o->st0 > -0x1B) o->st0--; }
             s16 v = o->st0;
             s16 w = WOBBLE3[v < 0 ? -v : v];
             o->x += (v < 0) ? -w : w;
-            // tiro quando alinhado (ate 4 tiros, a cada 0x18 frames)
+            // shoots when aligned (up to 4 shots, every 0x18 frames)
             if (o->st1 < 4 && abs(px - o->x) < 8)
             {
                 if (o->st2)
@@ -364,7 +364,7 @@ static void updateObj(Obj *o)
         }
         if (o->y >= 0x100) { kill(o); return; }
         break;
-    case 4:                            // desce 2px em zigue-zague
+    case 4:                            // falls 2px zigzagging
         o->y += 2;
         o->x += ZIGZAG4[o->st0];
         o->st0++;
@@ -373,11 +373,11 @@ static void updateObj(Obj *o)
         if (o->y >= 0x100) { kill(o); return; }
         break;
     case 5:                            // boss ($A355..$A525)
-        // st0: 0=flash-in 1=paira 2=espera 3=mergulho 4=fundo 5=sobe
-        //      6=morrendo; st1 = timer/indice; st2 = direcao X
+        // st0: 0=flash-in 1=hover 2=wait 3=dive 4=bottom 5=climb
+        //      6=dying; st1 = timer/index; st2 = X direction
         switch (o->st0)
         {
-        case 0:                        // flash COLDATA + pisca 0x1E frames
+        case 0:                        // COLDATA flash + blinks 0x1E frames
             o->st1++;
             SPR_setVisibility(o->spr, (o->st1 & 2) ? HIDDEN : VISIBLE);
             PAL_setPalette(PAL0, (o->st1 & 2)
@@ -390,7 +390,7 @@ static void updateObj(Obj *o)
                 o->st0 = 1;
             }
             return;
-        case 1:                        // paira: ping-pong X 0x30..0xD0
+        case 1:                        // hover: ping-pong X 0x30..0xD0
             bossSweep(o);
             if (abs(px - o->x) < 0x18)
             {
@@ -398,7 +398,7 @@ static void updateObj(Obj *o)
                 o->st1 = 0x1E;
             }
             break;
-        case 2:                        // prestes a mergulhar (segue varrendo)
+        case 2:                        // about to dive (keeps sweeping)
             bossSweep(o);
             if (--o->st1 == 0)
             {
@@ -406,7 +406,7 @@ static void updateObj(Obj *o)
                 o->st1 = 0;
             }
             break;
-        case 3:                        // mergulho pela curva $A4B7
+        case 3:                        // dive along the $A4B7 curve
             o->y += BOSS_DESC[o->st1];
             if (o->st1 < 0x10)
                 o->st1++;
@@ -417,11 +417,11 @@ static void updateObj(Obj *o)
                 o->st1 = 0x3C;
             }
             break;
-        case 4:                        // pausa no fundo
+        case 4:                        // pause at the bottom
             if (--o->st1 == 0)
                 o->st0 = 5;
             break;
-        case 5:                        // sobe de volta ao hover
+        case 5:                        // climb back to the hover
             o->y -= 1;
             if (o->y <= 0x80)
             {
@@ -429,7 +429,7 @@ static void updateObj(Obj *o)
                 o->st0 = 1;
             }
             break;
-        case 6:                        // morte: pisca 0x78 frames descendo
+        case 6:                        // death: blinks 0x78 frames descending
             o->st1++;
             SPR_setVisibility(o->spr, (o->st1 & 1) ? HIDDEN : VISIBLE);
             if (o->st1 & 1)
@@ -442,24 +442,24 @@ static void updateObj(Obj *o)
             break;
         }
         break;
-    case 7: case 8:                    // itens: descem 1px ate 0xE0
+    case 7: case 8:                    // items: fall 1px until 0xE0
         o->y += 1;
         if (o->y >= 0xE0) { kill(o); return; }
         break;
-    case 9:                            // veiculo: anda p/ esquerda
+    case 9:                            // vehicle: moves left
         o->x -= 1;
         if (abs(px - o->x) < 0x18)
             o->x -= 3;
         if (o->x < -16) { kill(o); return; }
         break;
-    case 10:                           // bala inimiga: desce 3px
+    case 10:                           // enemy bullet: falls 3px
         o->y += 3;
         if (o->y >= 0xE0) { kill(o); return; }
         break;
-    case 11: case 14:                  // explosao pequena / fragmento
+    case 11: case 14:                  // small explosion / fragment
         if (done) { kill(o); return; }
         break;
-    case 12:                           // corpo do player
+    case 12:                           // player corpse
         if (done)
         {
             deathTimer = 120;
@@ -467,7 +467,7 @@ static void updateObj(Obj *o)
             return;
         }
         break;
-    case 13:                           // explosao grande: solta fragmentos
+    case 13:                           // large explosion: emits fragments
         if (o->st0 < 0x18 && !(o->st1 ^= 1))
         {
             spawn(14, o->x + BIGEXP_OFF[o->st0 * 2],
@@ -490,16 +490,16 @@ static void collisions(void)
         Obj *o = &objs[i];
         if (!o->type)
             continue;
-        // inimigo x player
+        // enemy x player
         u8 h = COLP[o->type];
         if (h && pstate == PSTATE_ALIVE
             && overlap(px, py, panim, o->x, o->y, o->anim))
         {
-            // boss so machuca fora do flash-in/morte ($0ECE)
+            // boss only hurts outside flash-in/death ($0ECE)
             if (o->type != 5 || (o->st0 >= 1 && o->st0 <= 5))
                 playerHit(h, o);       // 1..4
         }
-        // tiro x inimigo
+        // shot x enemy
         if (o->type == 2 || o->type == 3 || o->type == 4
             || o->type == 5 || o->type == 9)
         {
@@ -522,7 +522,7 @@ static void collisions(void)
     }
 }
 
-// ---------------------------------------------------------- partida
+// ---------------------------------------------------------- one run
 void runGame(void)
 {
     screenClear();
@@ -578,12 +578,12 @@ void runGame(void)
                 if (--deathTimer == 0)
                     break;             // game over
             }
-            // deathTimer==0 e corpo em cena: espera o corpo terminar
+            // deathTimer==0 with a corpse on screen: wait for it to finish
         }
         SPR_update();
         SYS_doVBlankProcess();
     }
-    // limpa sprites
+    // release sprites
     SPR_releaseSprite(pspr);
     for (u16 i = 0; i < MAXOBJ; i++)
         if (objs[i].type)
@@ -591,9 +591,3 @@ void runGame(void)
     SPR_update();
     showFadeOut();
 }
-
-
-
-
-
-

@@ -1,5 +1,5 @@
--- BizHawk: percorre o fluxo do jogo tirando screenshots em marcos.
--- Uso: EmuHawk.exe --lua=tools\bh_test.lua out\rom.bin
+-- BizHawk: walks the game flow taking screenshots at milestones.
+-- Usage: EmuHawk.exe --lua=tools\bh_test.lua work\rom.gen
 local base = "C:\\Users\\pmanr\\Code\\hong-kong-97-genesis\\work\\bh_"
 local logf = io.open(base .. "log.txt", "w")
 
@@ -9,7 +9,7 @@ local function log(msg)
     console.log(msg)
 end
 
-log("script iniciou")
+log("script started")
 
 local function press(btn, frames)
     frames = frames or 2
@@ -55,8 +55,8 @@ local ok, err = pcall(function()
 end)
 
 if not ok then
-    log("ERRO: " .. tostring(err))
+    log("ERROR: " .. tostring(err))
 end
-log("FIM")
+log("DONE")
 logf:close()
 client.exit()

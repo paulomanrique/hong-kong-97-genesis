@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Extrai a ROM de Hong Kong 97 do zip No-Intro para work/hk97.sfc.
+"""Extract the Hong Kong 97 ROM from the No-Intro zip to work/hk97.sfc.
 
-Valida o SHA1 para garantir que as demais ferramentas trabalham sobre o
-dump esperado. A ROM nao e versionada (work/ esta no .gitignore).
+Validates the SHA1 so the other tools work on the expected dump. The ROM
+is not versioned (work/ is in .gitignore).
 """
 import hashlib
 import sys
@@ -19,9 +19,9 @@ def main() -> int:
     if OUT.exists():
         data = OUT.read_bytes()
         if hashlib.sha1(data).hexdigest() == EXPECTED_SHA1:
-            print(f"ok (ja existe): {OUT}")
+            print(f"ok (already exists): {OUT}")
             return 0
-        print("work/hk97.sfc existe mas com SHA1 errado; re-extraindo")
+        print("work/hk97.sfc exists but has the wrong SHA1; re-extracting")
 
     with zipfile.ZipFile(ZIP_PATH) as z:
         name = next(n for n in z.namelist() if n.lower().endswith(".sfc"))
@@ -29,7 +29,7 @@ def main() -> int:
 
     sha1 = hashlib.sha1(data).hexdigest()
     if sha1 != EXPECTED_SHA1:
-        print(f"ERRO: SHA1 inesperado {sha1} (esperado {EXPECTED_SHA1})")
+        print(f"ERROR: unexpected SHA1 {sha1} (expected {EXPECTED_SHA1})")
         return 1
 
     OUT.parent.mkdir(parents=True, exist_ok=True)

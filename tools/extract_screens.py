@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Reconstroi todas as telas do HK97 como PNG (res/gfx/screens/).
+"""Reconstruct every HK97 screen as a PNG (res/gfx/screens/).
 
-Emula os primitivos de carga do jogo (ver docs/mapping.md):
-  decomp -> buffer WRAM $7F:9000, DMA buffer->VRAM, fill VRAM,
-  scripts de retangulo (mapa BG2 $5800), renderer de texto (framebuffer
-  BG3 2bpp em $6000, mapa sequencial $7C00), paletas em camadas na shadow.
-Video: Mode 1. BG1 tiles $0000 mapa $5C00; BG2 tiles $2000 mapa $5800;
-BG3 2bpp tiles $6000 mapa $7C00. Composicao: BG3 (prio) > BG1 > BG2.
+Emulates the game's load primitives (see docs/mapping.md):
+  decomp -> WRAM $7F:9000 buffer, DMA buffer->VRAM, fill VRAM,
+  rectangle scripts (BG2 map $5800), text renderer (BG3 2bpp framebuffer
+  at $6000, sequential map $7C00), layered palettes in the shadow.
+Video: Mode 1. BG1 tiles $0000 map $5C00; BG2 tiles $2000 map $5800;
+BG3 2bpp tiles $6000 map $7C00. Composition: BG3 (prio) > BG1 > BG2.
 """
 import sys
 from pathlib import Path
@@ -16,19 +16,19 @@ from hk97 import bgr555_palette, decompress, load_rom, lorom, _Src
 
 OUT = Path(__file__).resolve().parent.parent / "res" / "gfx" / "screens"
 
-FONT_BASE = 0x838000   # glifos de texto (lineares atraves dos bancos)
+FONT_BASE = 0x838000   # text glyphs (linear across the banks)
 
 
 class Screen:
     def __init__(self, rom: bytes):
         self.rom = rom
-        self.vram = bytearray(0x10000)          # 64KB, indexado por bytes
+        self.vram = bytearray(0x10000)          # 64KB, byte-indexed
         self.buf = bytearray(0x8000)            # WRAM $7F:8000..FFFF
         self.cgram = bytearray(0x200)
-        # boot: linha 0 e paletas OBJ
+        # boot: line 0 and OBJ palettes
         self.pal(0x84D4E7, 0x000)
 
-    # ---- primitivos ----
+    # ---- primitives ----
     def pal(self, src24: int, off: int) -> None:
         d = decompress(self.rom, src24)
         self.cgram[off:off + len(d)] = d
@@ -55,21 +55,21 @@ class Screen:
         return self.vram[vram_word * 2] | (self.vram[vram_word * 2 + 1] << 8)
 
     def clear_b147(self) -> None:
-        """$B147: mapa BG3 sequencial (prio), mapa BG1 zerado, fb limpo."""
+        """$B147: sequential BG3 map (prio), BG1 map zeroed, fb cleared."""
         for i in range(0x400):
             self.wword(0x7C00 + i, 0x2000 + i)
         self.fill(0x5C00, 0x800)
         self.clear_fb()
 
-    def clear_fb(self) -> None:          # $B1E1 (+$B1AC p/ mapa BG1)
+    def clear_fb(self) -> None:          # $B1E1 (+$B1AC for the BG1 map)
         self.fill(0x5C00, 0x800)
-        self.fill(0x6000, 0x3800)        # words $6000..$7C00 (fb BG3)
+        self.fill(0x6000, 0x3800)        # words $6000..$7C00 (BG3 fb)
 
     def clear_bg2_b2ba(self) -> None:    # $B2BA
         self.fill(0x2000, 0xC00 * 9 + 0x400)
 
     def rect(self, src24: int) -> None:
-        """$B757: retangulos no mapa BG2 ($5800)."""
+        """$B757: rectangles in the BG2 map ($5800)."""
         src = _Src(self.rom, src24)
         while True:
             col = src.word()
@@ -82,7 +82,7 @@ class Screen:
                 for c in range(w):
                     self.wword(0x5800 + off + c, off + c + base)
 
-    # ---- texto (framebuffer BG3) ----
+    # ---- text (BG3 framebuffer) ----
     def _fb_addr(self, x: int, y: int) -> int:        # $B8FA
         return 0x6000 + x * 8 + (y & 0xFF) * 0x100
 
@@ -96,7 +96,7 @@ class Screen:
                            | (self.rom[src + i * 2 + 1] << 8))
 
     def text(self, src24: int, wide: bool = False) -> None:
-        """$B87B (wide=False) ou $B7B4 (wide=True): paginas de texto."""
+        """$B87B (wide=False) or $B7B4 (wide=True): text pages."""
         src = _Src(self.rom, src24)
         font = lorom(FONT_BASE)
         while True:
@@ -106,11 +106,11 @@ class Screen:
                 c = src.word()
                 if c == 0xFFFF:
                     break
-                if wide:                 # $B81B: glifo 8x8 (1 metade)
+                if wide:                 # $B81B: 8x8 glyph (1 half)
                     off = font + (c >> 4) * 0x100 + (c & 0xF) * 0x10
                     self._blit(off, self._fb_addr(x, y), 8, halves=1)
                     x += 1
-                elif c < 0x10:           # $B915: glifo 8x16
+                elif c < 0x10:           # $B915: 8x16 glyph
                     off = font + (c >> 4) * 0x100 + (c & 0xF) * 0x10
                     self._blit(off, self._fb_addr(x, y), 8)
                     x += 1
@@ -121,7 +121,7 @@ class Screen:
             nxt = src.word()
             if nxt == 0xFFFF:
                 break
-            src.addr -= 2       # devolve a word (novo cabecalho x,y)
+            src.addr -= 2       # give the word back (new x,y header)
             if src.addr < 0x8000:
                 src.addr += 0x8000
                 src.bank -= 1
@@ -135,7 +135,7 @@ class Screen:
         for ty in range(28):
             for tx in range(32):
                 moff = ty * 32 + tx
-                # BG2 (fundo): tiles 4bpp @ $2000
+                # BG2 (background): 4bpp tiles @ $2000
                 if bg2:
                     self._draw4(put, tx, ty, self.rword(0x5800 + moff),
                                 0x2000, pal)
@@ -183,14 +183,14 @@ class Screen:
                     put((tx * 8 + x, ty * 8 + y), pal[pl * 4 + c])
 
 
-# ---------------------------------------------------------------- catalogo
+# ---------------------------------------------------------------- catalog
 
-STORY = {  # [pagina][idioma] -> (script, wide)
+STORY = {  # [page][language] -> (script, wide)
     1: [(0x808C1D, 0), (0x80909B, 0), (0x8098A7, 1)],
     2: [(0x808D7B, 0), (0x809135, 0), (0x809A6F, 1)],
     3: [(0x808BB9, 0), (0x809045, 0), (0x809805, 1)],
 }
-INTRO_TXT = {  # [pagina 2..5][idioma]
+INTRO_TXT = {  # [page 2..5][language]
     2: [(0x808EBD, 0), (0x8091B3, 0), (0x809431, 1)],
     3: [(0x808F23, 0), (0x8091ED, 0), (0x8094F1, 1)],
     4: [(0x808F89, 0), (0x80924D, 0), (0x8095EB, 1)],
@@ -200,8 +200,8 @@ INTRO_TXT = {  # [pagina 2..5][idioma]
 
 def save(scr: Screen, name: str, **kw) -> None:
     scr.render(**kw).save(OUT / f"{name}.png")
-    # camadas separadas p/ o Mega Drive: foto (BG1+BG2) e texto (BG3).
-    # texto sai com fundo magenta = cor transparente p/ rescomp.
+    # separate layers for the Mega Drive: photo (BG1+BG2) and text (BG3).
+    # text comes out with a magenta background = the rescomp transparent color.
     (OUT / "layers").mkdir(exist_ok=True)
     photo = scr.render(bg3=False)
     photo.save(OUT / "layers" / f"{name}_photo.png")
@@ -222,13 +222,13 @@ def main() -> int:
     rom = load_rom()
     OUT.mkdir(parents=True, exist_ok=True)
 
-    # selecao de idioma (texto puro; cursor e' sprite, nao renderizado)
+    # language select (plain text; the cursor is a sprite, not rendered)
     s = Screen(rom)
     s.clear_b147()
     s.text(0x808B05)
     save(s, "langselect")
 
-    # historia: 3 paginas x 3 idiomas
+    # story: 3 pages x 3 languages
     for page, langs in STORY.items():
         for lang, (ptr, wide) in enumerate(langs):
             s = Screen(rom)
@@ -236,7 +236,7 @@ def main() -> int:
             s.text(ptr, wide)
             save(s, f"story{page}_l{lang}")
 
-    # telas do idioma 3 (menu oculto)
+    # language-3 screens (hidden menu)
     for name, tiles, palp, rect in (
             ("lang3_1", 0x8882A0, 0x88827C, 0x80C6C6),
             ("lang3_2", 0x88DA71, 0x88DA4D, 0x80C6D2)):
@@ -249,7 +249,7 @@ def main() -> int:
         s.rect(rect)
         save(s, name)
 
-    # paginas intro 1..5 (2..5 tem texto por idioma)
+    # intro pages 1..5 (2..5 have per-language text)
     intro = {
         1: (0x84A829, 0x84D483, 0x80C6DE, None),
         2: (0x84D516, 0x84D4F3, 0x80C6F4, INTRO_TXT[2]),
@@ -282,7 +282,7 @@ def main() -> int:
                 s.dma(0x1000, 0x2000, 0x7000)
             s.pal(palp, 0x20)
             if page in (3, 4):
-                s.fill(0x6000, 0x3800)   # so o fb ($B1E1), preserva mapa BG1
+                s.fill(0x6000, 0x3800)   # only the fb ($B1E1), keep the BG1 map
             else:
                 s.clear_fb()
             if txts:
@@ -292,7 +292,7 @@ def main() -> int:
             suffix = f"_l{lang}" if txts else ""
             save(s, f"intro{page}{suffix}")
 
-    # game over: foto + 2 telas de texto
+    # game over: photo + 2 text screens
     s = Screen(rom)
     s.clear_b147()
     s.fill(0x0000, 0x4000)
@@ -310,7 +310,7 @@ def main() -> int:
     s.text(0x809399)
     save(s, "gameover3")
 
-    # tela de jogo: HUD ($BDE7) sobre um fundo, com paleta do jogo
+    # game screen: HUD ($BDE7) over a background, with the game palette
     s = Screen(rom)
     s.pal(0x84A725, 0x000)
     s.pal(0x84D4E7, 0x000)

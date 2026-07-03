@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Modulo compartilhado: mapeamento LoROM, descompressor LZSS do HK97,
-decodificacao de tiles SNES e render de telas.
+"""Shared module: LoROM mapping, the HK97 LZSS decompressor, SNES tile
+decoding and screen rendering.
 
-Formatos deduzidos de disasm/hk97_trace.asm (ver docs/mapping.md).
+Formats deduced from disasm/hk97_trace.asm (see docs/mapping.md).
 """
 from pathlib import Path
 
@@ -14,7 +14,7 @@ def load_rom() -> bytes:
 
 
 def lorom(addr24: int) -> int:
-    """Endereco SNES ($BB:AAAA) -> offset no arquivo."""
+    """SNES address ($BB:AAAA) -> file offset."""
     bank = (addr24 >> 16) & 0x7F
     addr = addr24 & 0xFFFF
     assert addr >= 0x8000, hex(addr24)
@@ -22,8 +22,8 @@ def lorom(addr24: int) -> int:
 
 
 class _Src:
-    """Cursor de leitura que replica o avanco de ponteiro do jogo
-    (LoROM: ao passar de $FFFF volta para $8000 do banco seguinte)."""
+    """Read cursor that replicates the game's pointer advance
+    (LoROM: past $FFFF it wraps to $8000 of the next bank)."""
 
     def __init__(self, rom: bytes, addr24: int):
         self.rom = rom
@@ -44,14 +44,14 @@ class _Src:
 
 
 def decompress(rom: bytes, addr24: int) -> bytes:
-    """LZSS custom do HK97 ($9DCE). Primeira word = tamanho da saida."""
+    """HK97 custom LZSS ($9DCE). First word = output size."""
     src = _Src(rom, addr24)
     total = src.word()
     out = bytearray()
 
     def copy_match(dist: int, length: int) -> None:
         pos = len(out) - dist
-        assert pos >= 0, f"match antes do inicio (dist={dist})"
+        assert pos >= 0, f"match before the start (dist={dist})"
         for _ in range(length):
             out.append(out[pos])
             pos += 1
@@ -68,24 +68,24 @@ def decompress(rom: bytes, addr24: int) -> bytes:
             lo = src.byte()
             copy_match(((b & 3) << 8 | lo) + 1, ((b >> 2) & 0xF) + 7)
         else:
-            # modo 3: sub-modo = n de bits 1 apos os bits '11' (b5..b3)
+            # mode 3: sub-mode = number of 1 bits after the '11' bits (b5..b3)
             if b & 0x20 == 0:            # 110L NNNN
                 b2 = src.byte()
                 b3 = src.byte()
                 length = ((b2 & 0xF0) | (b & 0x0F)) + 7 + (((b >> 4) & 1) << 8)
                 copy_match(((b2 & 0x0F) << 8 | b3) + 1, length)
-            elif b & 0x10 == 0:          # 1110 NNNN: literais curtos
+            elif b & 0x10 == 0:          # 1110 NNNN: short literals
                 for _ in range((b & 0x0F) + 1):
                     out.append(src.byte())
-            elif b & 0x08 == 0:          # 11110LLL: match muito longo
-                # cadeia ROR do $9F16 equivale a:
+            elif b & 0x08 == 0:          # 11110LLL: very long match
+                # the ROR chain at $9F16 is equivalent to:
                 #   len_hi = (b&7)<<4 | b3>>4;  dist = (b3&0xF)<<8 | b4
                 len_lo = src.byte()
                 b3 = src.byte()
                 dist_lo = src.byte()
                 length = ((((b & 7) << 4) | (b3 >> 4)) << 8 | len_lo) + 0x207
                 copy_match(((b3 & 0x0F) << 8 | dist_lo) + 1, length)
-            else:                        # 11111 0LL: literais longos
+            else:                        # 11111 0LL: long literals
                 lo = src.byte()
                 for _ in range(((b & 3) << 8 | lo) + 0x11):
                     out.append(src.byte())
@@ -94,7 +94,7 @@ def decompress(rom: bytes, addr24: int) -> bytes:
 
 
 def snes_tile_4bpp(data: bytes, off: int) -> list[list[int]]:
-    """Decodifica 1 tile 8x8 4bpp planar SNES -> matriz de indices."""
+    """Decode one 8x8 4bpp planar SNES tile -> index matrix."""
     px = [[0] * 8 for _ in range(8)]
     for y in range(8):
         p0 = data[off + y * 2]
@@ -109,7 +109,7 @@ def snes_tile_4bpp(data: bytes, off: int) -> list[list[int]]:
 
 
 def bgr555_palette(data: bytes) -> list[tuple[int, int, int]]:
-    """CGRAM (words BGR555) -> lista RGB888 (expansao x8 com replicacao)."""
+    """CGRAM (BGR555 words) -> RGB888 list (x8 expansion with replication)."""
     pal = []
     for i in range(0, len(data), 2):
         v = data[i] | (data[i + 1] << 8)
@@ -122,10 +122,10 @@ def bgr555_palette(data: bytes) -> list[tuple[int, int, int]]:
 
 def render_map(tiles: bytes, tilemap: list[int], pal256, width: int,
                height: int, tile_base_word: int = 0):
-    """Renderiza um tilemap SNES (entradas vPhcccccccccc) em imagem RGB.
+    """Render a SNES tilemap (vPhcccccccccc entries) into an RGB image.
 
-    tiles: dados 4bpp cuja palavra VRAM 0 e' tile_base_word.
-    tilemap: width*height entradas.
+    tiles: 4bpp data whose VRAM word 0 is tile_base_word.
+    tilemap: width*height entries.
     """
     from PIL import Image
     img = Image.new("RGB", (width * 8, height * 8))
@@ -154,10 +154,10 @@ def render_map(tiles: bytes, tilemap: list[int], pal256, width: int,
 
 
 def parse_rect_script(rom: bytes, addr24: int) -> list[dict]:
-    """Interpreta um script do $B757/$B734: lista de retangulos no mapa BG2.
+    """Interpret a $B757/$B734 script: list of rectangles in the BG2 map.
 
-    Formato (words): col, row, largura, altura, base; termina em FFFF.
-    entry(map) = (row*32+col) + base  (incrementando por celula).
+    Format (words): col, row, width, height, base; terminated by FFFF.
+    entry(map) = (row*32+col) + base  (incrementing per cell).
     """
     src = _Src(rom, addr24)
     rects = []

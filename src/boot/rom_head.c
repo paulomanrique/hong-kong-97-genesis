@@ -1,4 +1,4 @@
-// Header da ROM (o SGDK usa este arquivo do projeto; titulos = 48 chars).
+// ROM header (SGDK uses this project file; titles = 48 chars).
 #include "genesis.h"
 
 __attribute__((externally_visible))
@@ -19,6 +19,6 @@ const ROMHeader rom_header = {
     0x00200000,
     0x0020FFFF,
     "            ",
-    "PORT DO SNES / MODO CHETEIRO INCLUSO    ",
+    "SNES TO MEGA DRIVE PORT                 ",
     "JUE             "
 };

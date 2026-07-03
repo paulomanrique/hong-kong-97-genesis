@@ -1,6 +1,6 @@
-# build.ps1 — compila a ROM com SGDK (Windows / PowerShell).
-# Uso:  .\build.ps1          (build)
-#       .\build.ps1 clean    (limpa)
+# build.ps1 — builds the ROM with SGDK (Windows / PowerShell).
+# Usage:  .\build.ps1          (build)
+#         .\build.ps1 clean    (clean)
 
 param([string]$target = "")
 

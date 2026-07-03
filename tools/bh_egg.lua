@@ -1,5 +1,5 @@
--- BizHawk: testa o modo cheteiro (Konami code na TELA DE TITULO, que e a
--- 1a pagina da intro, apos menu de idiomas + 3 historias).
+-- BizHawk: tests the cheat mode (Konami code on the TITLE SCREEN, which
+-- is the 1st intro page, after the language menu + 3 stories).
 local base = "C:\\Users\\pmanr\\Code\\hong-kong-97-genesis\\work\\egg_"
 local logf = io.open(base .. "log.txt", "w")
 local function log(m) logf:write(m .. "\n") logf:flush() end
@@ -11,23 +11,23 @@ end
 local function run(n) for _ = 1, n do emu.frameadvance() end end
 local function shot(n) client.screenshot(base .. n .. ".png") log(n) end
 
-log("inicio")
+log("start")
 local ok, err = pcall(function()
     client.speedmode(400)
     run(180)
-    press("Start")                        -- confirma idioma (ja)
-    for _ = 1, 3 do run(40) press("Start") end   -- 3 historias
-    run(80)  shot("00_title")             -- tela de titulo c/ PRESS START
-    -- codigo Konami no titulo
+    press("Start")                        -- confirm language (ja)
+    for _ = 1, 3 do run(40) press("Start") end   -- 3 stories
+    run(80)  shot("00_title")             -- title screen with PRESS START
+    -- Konami code on the title
     press("Up") press("Up") press("Down") press("Down")
     press("Left") press("Right") press("Left") press("Right")
     press("B") press("A")
     run(60)  shot("01_egg")
     run(300) shot("02_egg_later")
-    press("Start")                        -- sai do egg -> volta ao titulo
+    press("Start")                        -- leave the egg -> back to title
     run(60)  shot("03_back_title")
-    press("Start")                        -- avanca do titulo
-    for _ = 1, 20 do press("Start") run(12) end  -- paginas 2-5 -> jogo
+    press("Start")                        -- advance from the title
+    for _ = 1, 20 do press("Start") run(12) end  -- pages 2-5 -> game
     run(150) shot("04_game")
     for i = 1, 180 do
         joypad.set({ A = true, Left = (i % 60 < 25) }, 1)
@@ -37,7 +37,7 @@ local ok, err = pcall(function()
     run(240)
     shot("06_immortal")
 end)
-if not ok then log("ERRO: " .. tostring(err)) end
-log("FIM")
+if not ok then log("ERROR: " .. tostring(err)) end
+log("DONE")
 logf:close()
 client.exit()

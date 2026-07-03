@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Extrai e decodifica o sample BRR da musica do HK97 -> WAV.
+"""Extract and decode the HK97 music BRR sample -> WAV.
 
-O jogo tem um unico sample (loop infinito da musica), sem SFX.
-Upload IPL: driver em APU $0800, DIR em $3C00 (start=loop=$3C10),
-dados BRR em $3C10 (0x60AE bytes). Taxa: 8000 Hz — medida por
-autocorrelacao do audio dumpado do SNES no BizHawk (loop de 5.61s,
+The game has a single sample (the music's infinite loop), no SFX.
+IPL upload: driver at APU $0800, DIR at $3C00 (start=loop=$3C10),
+BRR data at $3C10 (0x60AE bytes). Rate: 8000 Hz — measured by
+autocorrelation of the SNES audio dumped in BizHawk (5.61s loop,
 44000 samples => 7846 Hz ~ nominal 8000).
 
-Uso: python tools/extract_audio.py [--rate 8000]
+Usage: python tools/extract_audio.py [--rate 8000]
 """
 import argparse
 import struct
@@ -18,13 +18,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hk97 import load_rom
 
-BRR_FILE_OFF = 0x78C9E          # dados do bloco IPL (header 4 bytes antes)
+BRR_FILE_OFF = 0x78C9E          # IPL block data (4-byte header before it)
 BRR_LEN = 0x60AE
 OUT_DIR = Path(__file__).resolve().parent.parent / "res" / "music"
 
 
 def decode_brr(data: bytes) -> list[int]:
-    """Decodifica blocos BRR de 9 bytes (filtros 0-3) para PCM 16-bit."""
+    """Decode 9-byte BRR blocks (filters 0-3) into 16-bit PCM."""
     out: list[int] = []
     p1 = p2 = 0
     for boff in range(0, len(data) - 8, 9):
@@ -38,7 +38,7 @@ def decode_brr(data: bytes) -> list[int]:
                 if shift <= 12:
                     v = (s << shift) >> 1
                 else:
-                    v = (-2048 if s < 0 else 0)  # shift invalido
+                    v = (-2048 if s < 0 else 0)  # invalid shift
                 if filt == 1:
                     v += p1 + (-p1 >> 4)
                 elif filt == 2:
@@ -48,10 +48,10 @@ def decode_brr(data: bytes) -> list[int]:
                     v += (p1 << 1) + ((-(p1 + (p1 << 2) + (p1 << 3))) >> 6) \
                         - p2 + (((p2 << 1) + p2) >> 4)
                 v = max(-32768, min(32767, v))
-                # wrap de 15 bits do hardware (clamp ja cobre o audivel)
+                # hardware 15-bit wrap (clamp already covers the audible range)
                 p2, p1 = p1, v
                 out.append(v)
-        if hdr & 1:                      # flag END
+        if hdr & 1:                      # END flag
             break
     return out
 

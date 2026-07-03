@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Extrai animacoes/sprites do HK97: frames em PNG + metadados JSON.
+"""Extract HK97 animations/sprites: PNG frames + JSON metadata.
 
-Formatos (ver docs/mapping.md e $8087BA/$80863E/$8086D0 no disasm):
-- por tipo (0-14): $8A15=bank, $8A24/$8A33=ptr -> header de 12 bytes:
-    +0 tabela de anims (words, [i]=inicio da lista de frames, [i+1]=fim)
-    +2 tabela de OAM por frame (words)
-    +4 hitbox tamanho (2 bytes/frame: nibbles w1,h1 / w2,h2)
+Formats (see docs/mapping.md and $8087BA/$80863E/$8086D0 in the disasm):
+- per type (0-14): $8A15=bank, $8A24/$8A33=ptr -> 12-byte header:
+    +0 anim table (words, [i]=start of the frame list, [i+1]=end)
+    +2 per-frame OAM table (words)
+    +4 hitbox size (2 bytes/frame: nibbles w1,h1 / w2,h2)
     +6 hitbox offset (2 bytes/frame: nibbles)
     +8 draw box (4 bytes/frame: xofs, yofs, w, h)
-- entrada de anim: 4 bytes (frame+1, duracao, ?, ?)
-- OAM do frame: count, depois 4 bytes/sprite: xofs, yofs (signed),
-  tile, attr (bit4 do raw = 16x16; &0xCF|0x20 + pagina $8AAB[tipo]*2)
-Tiles: folha de $84:8600 (512 tiles 4bpp), paleta OBJ = $84:A725.
+- anim entry: 4 bytes (frame+1, duration, ?, ?)
+- frame OAM: count, then 4 bytes/sprite: xofs, yofs (signed),
+  tile, attr (raw bit4 = 16x16; &0xCF|0x20 + page $8AAB[type]*2)
+Tiles: sheet from $84:8600 (512 4bpp tiles), OBJ palette = $84:A725.
 """
 import json
 import sys
@@ -26,7 +26,7 @@ DOCS = Path(__file__).resolve().parent.parent / "docs"
 TAB_BANK, TAB_LO, TAB_HI, TAB_PAGE = 0x8A15, 0x8A24, 0x8A33, 0x8AAB
 NTYPES = 15
 
-# anims referenciadas no codigo, por tipo (para limitar a varredura)
+# anims referenced by the code, per type (to bound the scan)
 MAX_ANIM = 0x14
 
 
@@ -45,7 +45,7 @@ def main() -> int:
 
     tiles = decompress(rom, 0x848600)
     palraw = decompress(rom, 0x84A725)
-    pal = bgr555_palette(palraw)          # linhas OBJ 0-7 = mesmas cores
+    pal = bgr555_palette(palraw)          # OBJ lines 0-7 = same colors
 
     from PIL import Image
 
@@ -57,7 +57,7 @@ def main() -> int:
         size = 16 if big else 8
         for sy in range(0, size, 8):
             for sx in range(0, size, 8):
-                # OBJ 16x16: tiles t, t+1, t+16, t+17
+                # OBJ 16x16: tiles t, t+1, t+16, t+17 (see $8086D0)
                 t = tile_idx + (sx // 8) + (sy // 8) * 16
                 off = (t & 0x1FF) * 32
                 if off + 32 > len(tiles):
@@ -75,8 +75,8 @@ def main() -> int:
                             img.putpixel((tx, ty),
                                          (*pal[palline * 16 + c], 255))
 
-    # todos os 15 tipos apontam para o MESMO header em $82:8000 (page 0);
-    # os handlers apenas escolhem o anim id — extrai uma vez so.
+    # all 15 types point to the SAME header at $82:8000 (page 0);
+    # the handlers only choose the anim id — extract once.
     meta: dict = {}
     if True:
         t, bank, page = 0, 0x82, 0
@@ -101,7 +101,7 @@ def main() -> int:
                 if fid < 0 or fid > 0x60:
                     frames = []
                     break
-                # OAM do frame
+                # frame OAM
                 optr = rd_w(rom, (bank << 16) | (oam_tab + fid * 2))
                 cnt = rd_b(rom, (bank << 16) | optr)
                 if not (0 < cnt <= 64):
@@ -126,7 +126,7 @@ def main() -> int:
             if not frames:
                 continue
             tmeta["anims"][a] = frames
-            # renderiza cada frame
+            # render each frame
             for fi, fr in enumerate(frames):
                 xs = [s[0] for s in fr["sprites"]]
                 ys = [s[1] for s in fr["sprites"]]
@@ -141,7 +141,7 @@ def main() -> int:
                                 attr, attr & 0x10, page)
                 img.save(OUT / f"a{a:02X}_f{fi}.png")
         meta["shared"] = tmeta
-        print(f"anims extraidas: {sorted(tmeta['anims'])}")
+        print(f"anims extracted: {sorted(tmeta['anims'])}")
 
     with open(DOCS / "anims.json", "w") as f:
         json.dump(meta, f, indent=1)

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Converte os assets extraidos para os formatos do rescomp em res/md/.
+"""Convert the extracted assets into the rescomp formats in res/md/.
 
-- fotos (fundos de jogo e telas compostas): PNG indexado <=16 cores
-- camadas de texto: PNG indexado 4 cores (indice 0 = transparente)
-- folhas de sprite por anim (frames em faixa horizontal, celula fixa,
-  paleta compartilhada de 16 cores, indice 0 transparente)
-- digitos do placar (10 x 16x16, da tabela $B601)
-Roda depois de extract_gfx/extract_screens/extract_anims.
+- photos (game backgrounds and composed screens): indexed PNG <=16 colors
+- text layers: indexed 4-color PNG (index 0 = transparent)
+- per-anim sprite sheets (frames in a horizontal strip, fixed cell,
+  shared 16-color palette, index 0 transparent)
+- score digits (10 x 16x16, from table $B601)
+Runs after extract_gfx/extract_screens/extract_anims.
 """
 import json
 import sys
@@ -24,15 +24,15 @@ MD = ROOT / "res" / "md"
 
 def to_indexed(img: Image.Image, ncol: int, transparent0: bool
                ) -> Image.Image:
-    """RGB(A) -> P com <= ncol cores; se transparent0, indice 0 = furo."""
+    """RGB(A) -> P with <= ncol colors; if transparent0, index 0 = hole."""
     rgb = img.convert("RGB")
     if transparent0:
-        # pixels transparentes/pretos viram indice 0
+        # transparent/black pixels become index 0
         mask = None
         if img.mode == "RGBA":
             mask = img.getchannel("A").point(lambda a: 255 if a else 0)
         q = rgb.quantize(colors=ncol - 1, method=Image.Quantize.FASTOCTREE)
-        # re-monta com indice deslocado em +1 e 0 reservado
+        # reassemble with the index shifted by +1 and 0 reserved
         pal = q.getpalette()[: (ncol - 1) * 3]
         out = Image.new("P", img.size, 0)
         out.putpalette([255, 0, 255] + pal + [0] * (768 - 3 - len(pal)))
@@ -56,10 +56,10 @@ def main() -> int:
     MD.mkdir(parents=True, exist_ok=True)
     rom = load_rom()
 
-    # ---- fundos do jogo (16 cores exatas). Durante o gameplay o original
-    # subtrai COLDATA (R=24,G=16,B=8 em 5 bits) do BG2 (CGADSUB $82) —
-    # baka a subtracao na paleta. A paleta crua vira strip PNG p/ o flash
-    # do boss (que modula essa subtracao).
+    # ---- game backgrounds (exact 16 colors). During gameplay the original
+    # subtracts COLDATA (R=24,G=16,B=8 in 5 bits) from BG2 (CGADSUB $82) —
+    # bake the subtract into the palette. The raw palette becomes a PNG strip
+    # for the boss flash (which modulates that subtract).
     SUB = (24 * 8, 16 * 8, 8 * 8)
     photos = ["gamebg0", "gamebg1", "gamebg2", "gamebg3", "gamebg4",
               "gamebg5"]
@@ -80,7 +80,7 @@ def main() -> int:
         img = Image.open(GFX / "screens" / "layers" / f"{name}_photo.png")
         to_indexed(img, 16, False).save(MD / f"{name.replace('_l0','')}_photo.png")
 
-    # ---- camadas de texto (4 cores, indice 0 transparente)
+    # ---- text layers (4 colors, index 0 transparent)
     texts = (["langselect"]
              + [f"story{p}_l{l}" for p in (1, 2, 3) for l in (0, 1, 2)]
              + [f"intro{p}_l{l}" for p in (2, 3, 4, 5) for l in (0, 1, 2)]
@@ -97,7 +97,7 @@ def main() -> int:
                     px[x, y] = (0, 0, 0, 0)
         to_indexed(rgba, 4, True).save(MD / f"txt_{name}.png")
 
-    # ---- folhas de sprite por anim (paleta compartilhada)
+    # ---- per-anim sprite sheets (shared palette)
     meta = json.loads((ROOT / "docs" / "anims.json").read_text())["shared"]
     frames_by_anim = {}
     allcolors: set = set()
@@ -110,8 +110,8 @@ def main() -> int:
                 if p[3]:
                     allcolors.add(p[:3])
         frames_by_anim[int(a)] = imgs
-    print(f"cores unicas de sprites: {len(allcolors)}")
-    # paleta compartilhada
+    print(f"unique sprite colors: {len(allcolors)}")
+    # shared palette
     palimg = Image.new("RGB", (len(allcolors), 1))
     palimg.putdata(list(allcolors))
     if len(allcolors) > 15:
@@ -145,9 +145,9 @@ def main() -> int:
                             lut[key] = nearest(key)
                         spx[fi * cw + x, y] = lut[key]
         sheet.save(MD / f"spr_a{a:02X}.png")
-        print(f"spr_a{a:02X}.png  celula {cw}x{ch}, {len(imgs)} frames")
+        print(f"spr_a{a:02X}.png  cell {cw}x{ch}, {len(imgs)} frames")
 
-    # ---- "PRESS START" (menu agora confirma so com Start)
+    # ---- "PRESS START" (title screen confirms with Start only)
     from PIL import ImageDraw, ImageFont
     try:
         fnt = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 14)
@@ -158,7 +158,7 @@ def main() -> int:
     msg = "PRESS  START"
     box = dr.textbbox((0, 0), msg, font=fnt)
     tw = ((box[2] - box[0]) + 7) // 8 * 8
-    # indice 2 = branco (mesmo indice do texto do menu na paleta PAL2)
+    # index 2 = white (same index as the menu text in palette PAL2)
     ps = Image.new("P", (tw, 16), 0)
     ps.putpalette([255, 0, 255, 0, 0, 0, 255, 255, 255] + [0] * (768 - 9))
     psd = ImageDraw.Draw(ps)
@@ -166,8 +166,8 @@ def main() -> int:
     ps.save(MD / "press_start.png")
     print("press_start.png")
 
-    # ---- digitos do placar (tabela $B601: 4 words por digito, 2x2 tiles)
-    # entradas usam a linha de paleta 5 (ex.: $1402 -> pal=(e>>10)&7 = 5)
+    # ---- score digits (table $B601: 4 words per digit, 2x2 tiles)
+    # entries use palette line 5 (e.g. $1402 -> pal=(e>>10)&7 = 5)
     tiles = decompress(rom, 0x848600)
     palraw = decompress(rom, 0x84A725)
     pal = bgr555_palette(palraw)[5 * 16:6 * 16]
@@ -180,7 +180,7 @@ def main() -> int:
         entries = [rom[o + i * 2] | rom[o + i * 2 + 1] << 8
                    for i in range(4)]
         for pos, e in enumerate(entries):
-            # ordem $B561: TL, TL+? -> (addr,+1,+0x20,+0x21) = TL,TR,BL,BR
+            # $B561 order: (addr,+1,+0x20,+0x21) = TL,TR,BL,BR
             tx = (pos & 1) * 8
             ty = (pos >> 1) * 8
             px8 = snes_tile_4bpp(tiles, (e & 0x3FF) * 32)

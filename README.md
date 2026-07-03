@@ -1,147 +1,135 @@
-# Hong Kong 97 — Port para Sega Mega Drive / Genesis
+# Hong Kong 97 — Sega Mega Drive / Genesis Port
 
-Conversão completa de *Hong Kong 97* (SNES, HappySoft, 1995) para Mega
-Drive, escrita em **C com SGDK 2.11** e reimplementada a partir de um
-disassembly próprio da ROM original.
+A complete port of *Hong Kong 97* (SNES, HappySoft, 1995) to the Mega
+Drive, written in **C with SGDK 2.11** and reimplemented from a custom
+disassembly of the original ROM.
 
-> **Este repositório não contém nenhum byte da ROM original.** Gráficos,
-> música e tabelas são extraídos da sua cópia do jogo em tempo de build,
-> por um pipeline em Python. Sem a ROM original, o projeto não compila.
+**▶ Download the ready-to-play ROM:**
+https://sirvh.itch.io/hong-kong-97-genesis
 
-## O port
+> **This repository contains no bytes of the original ROM.** Graphics,
+> music and tables are extracted from your own copy of the game at build
+> time by a Python pipeline. Without the original ROM, the project does
+> not compile.
 
-Tudo que o original faz, o port faz — incluindo o que ele faz de errado,
-de propósito:
+## The port
 
-- As 6 fotos de fundo do gameplay, todas as telas de história/intro/game
-  over nos **3 idiomas** (日本語 / 中文 / English) e as telas secretas da
-  4ª opção do menu.
-- **Color math** do gameplay (o tom azul-escuro dos fundos) bakado nas
-  paletas, com o flash de tela na entrada do boss.
-- Boss fiel ao disassembly: paira, varre a tela, mergulha quando alinha
-  com o player, volta e repete. 32 de HP.
-- Spawner de inimigos dirigido pelas tabelas originais (posições, tipos,
-  delays), itens-armadilha inclusos.
-- Hitboxes por animação com as bordas exatas das tabelas originais.
-- Música: o loop de 5,5s extraído do BRR do SPC e tocado a 8 kHz — taxa
-  **medida** do hardware por autocorrelação, não chutada. Sem efeitos
-  sonoros, fiel ao original (não há nenhum).
-- Placar em numerais chineses que conta **em base 9**, com o bug de
-  carry do dígito 3→4 preservado. Jank é patrimônio.
+Everything the original does, the port does — including the things it
+does wrong, on purpose:
 
-E um extra que o original não tem:
+- The 6 gameplay background photos, all the story/intro/game-over screens
+  in **3 languages** (日本語 / 中文 / English) and the hidden screens of
+  the menu's 4th option.
+- Gameplay **color math** (the dark-blue tint of the backgrounds) baked
+  into the palettes, with the screen flash on the boss's entrance.
+- A boss faithful to the disassembly: it hovers, sweeps the screen, dives
+  when aligned with the player, climbs back and repeats. 32 HP.
+- Enemy spawner driven by the original tables (positions, types, delays),
+  trap items included.
+- Per-animation hitboxes with the exact edges from the original tables.
+- Music: the 5.5s loop extracted from the SPC's BRR and played at 8 kHz —
+  a rate **measured** from hardware by autocorrelation, not guessed. No
+  sound effects, faithful to the original (it has none).
+- Score in Chinese numerals that counts **in base 9**, with the digit
+  3→4 carry bug preserved. Jank is heritage.
 
-## Modo cheteiro 🥚
+## Controls
 
-Na tela de título (a do logo, com PRESS START piscando):
-
-```
-↑ ↑ ↓ ↓ ← → ← → B A
-```
-
-Toca o jingle, mostra quem manda, e liga: **invencibilidade** + **turbo
-segurando A**. A tela de título volta a cada game over, então nunca é
-tarde para trapacear.
-
-## Controles
-
-| Onde | Botão | Ação |
+| Where | Button | Action |
 |---|---|---|
-| Menu de idiomas | D-pad ↑↓ | escolhe idioma |
-| | A/B/C/Start | confirma |
-| Tela de título | Start | começa |
-| Histórias/intro | qualquer botão | avança |
-| Jogo | D-pad | move o Chin |
-| | A/B/C | atira (máx. 4 na tela) |
-| | A segurado | turbo (só no modo cheteiro) |
+| Language menu | D-pad ↑↓ | pick language |
+| | A/B/C/Start | confirm |
+| Title screen | Start | begin |
+| Stories/intro | any button | advance |
+| Game | D-pad | move Chin |
+| | A/B/C | shoot (max 4 on screen) |
 
-## Compilando do zero
+## Building from scratch
 
-Pré-requisitos: [SGDK 2.11](https://github.com/Stephane-D/SGDK) em
-`C:\SGDK`, Python 3 + Pillow, JDK (para o rescomp), ffmpeg (só para o
-easter egg), e a sua cópia da ROM original do SNES.
+Prerequisites: [SGDK 2.11](https://github.com/Stephane-D/SGDK) at
+`C:\SGDK`, Python 3 + Pillow, a JDK (for rescomp), ffmpeg, and your own
+copy of the original SNES ROM.
 
-### A ROM correta
+### The correct ROM
 
-O pipeline valida o SHA1 e recusa qualquer outro dump. É o dump do
-conjunto **No-Intro** (Nintendo - Super Nintendo Entertainment System):
+The pipeline validates the SHA-1 and rejects any other dump. It is the
+**No-Intro** dump (Nintendo - Super Nintendo Entertainment System):
 
-| Campo | Valor |
+| Field | Value |
 |---|---|
-| Nome (No-Intro) | `Hong Kong '97 (Japan) (En,Ja,Zh-Hant) (CM) (Unl).sfc` |
-| Tamanho | 524.288 bytes (4 Mbit, LoROM, sem copier header) |
+| Name (No-Intro) | `Hong Kong '97 (Japan) (En,Ja,Zh-Hant) (CM) (Unl).sfc` |
+| Size | 524,288 bytes (4 Mbit, LoROM, no copier header) |
 | CRC32 | `C6A95816` |
 | MD5 | `0C9D4BCF530DC77E07308B7FD201389C` |
 | SHA-1 | `6B518A19ACEA46EC62B7D7CE6604013F62A6906E` |
 
-Ajuste o caminho do zip em `tools/unpack_rom.py` para onde estiver a sua
-cópia (aceita o zip do No-Intro com o `.sfc` dentro).
+Point the zip path in `tools/unpack_rom.py` at your copy (it accepts the
+No-Intro zip with the `.sfc` inside).
 
 ```powershell
-python tools\unpack_rom.py        # extrai/valida a ROM -> work/
+python tools\unpack_rom.py        # extract/validate the ROM -> work/
 python tools\trace65816.py work\hk97.sfc -o disasm\hk97_trace.asm
-python tools\extract_gfx.py       # fotos de fundo (16 cores exatas)
-python tools\extract_screens.py   # todas as telas, pixel-perfect
-python tools\extract_anims.py     # 61 frames de sprite + metadados
-python tools\extract_audio.py     # BRR -> WAV 8kHz
-python tools\gen_res.py           # PNGs indexados p/ o rescomp
-python tools\gen_tables.py        # tabelas de gameplay -> C
-python tools\gen_egg.py           # assets do modo cheteiro
+python tools\extract_gfx.py       # background photos (exact 16 colors)
+python tools\extract_screens.py   # every screen, pixel-perfect
+python tools\extract_anims.py     # 61 sprite frames + metadata
+python tools\extract_audio.py     # BRR -> 8kHz WAV
+python tools\gen_res.py           # indexed PNGs for rescomp
+python tools\gen_tables.py        # gameplay tables -> C
+python tools\gen_egg.py           # channel-branded extras
 .\build.ps1                       # -> out/Hong Kong 97 Genesis - Beta 01.bin
 ```
 
-## Testes automatizados
+## Automated tests
 
-Os scripts Lua em `tools/bh_*.lua` rodam a ROM no BizHawk (não incluso;
-extraia em `tools/bizhawk/`) percorrendo menu → histórias → título →
-jogo → game over com screenshots em cada marco:
+The Lua scripts under `tools/bh_*.lua` run the ROM in BizHawk (not
+bundled; extract it into `tools/bizhawk/`), walking menu → stories →
+title → game → game over with a screenshot at each milestone:
 
 ```powershell
 tools\bizhawk\EmuHawk.exe --lua=tools\bh_test.lua work\rom.gen
 ```
 
-Atenção: a ROM precisa ter extensão `.gen`/`.md` — com `.bin` o BizHawk
-abre um diálogo de escolha de plataforma e trava a automação. O
-`bh_ref.lua` roda a ROM SNES original para comparação lado a lado, e o
-`bh_egg.lua` valida o modo cheteiro.
+Note: the ROM must have a `.gen`/`.md` extension — with `.bin`, BizHawk
+opens a platform-selection dialog and stalls the automation. `bh_ref.lua`
+runs the original SNES ROM for side-by-side comparison.
 
-## Estrutura
+## Layout
 
 ```
-src/        C do port (main = fluxo de telas, game = gameplay)
-src/boot/   header da ROM
-tools/      tracer 65816, descompressor LZSS, extratores, testes Lua
-res/        resources.res + egg/ (assets do canal); md/ e music/ são gerados
-docs/       mapping.md (disassembly -> port), anims.json, lições aprendidas
-disasm/     trace gerado (não versionado)
+src/        port C code (main = screen flow, game = gameplay)
+src/boot/   ROM header
+tools/      65816 tracer, LZSS decompressor, extractors, Lua tests
+res/        resources.res + author-owned assets; md/ and music/ are generated
+docs/       mapping.md (disassembly -> port), anims.json, lessons learned
+disasm/     generated trace (not versioned)
 ```
 
-## Como foi feito
+## How it was made
 
-Resumo do método (detalhes em [`docs/mapping.md`](docs/mapping.md) e
-lições em [`docs/recado-proximo-port.md`](docs/recado-proximo-port.md)):
+Method summary (details in [`docs/mapping.md`](docs/mapping.md) and
+lessons in [`docs/lessons-next-port.md`](docs/lessons-next-port.md)):
 
-1. **Tracer 65816 próprio** (`tools/trace65816.py`): disassembly por
-   descida recursiva a partir dos vetores, rastreando REP/SEP para
-   dimensionar imediatos, com jump tables alimentadas manualmente.
-2. **Engenharia reversa dos formatos**: compressor LZSS custom de 4
-   modos, sistema de objetos de 48 slots, scripts de tela, renderer de
-   texto que usa um plano 2bpp como framebuffer, driver de som SPC700.
-3. **Simulador de telas em Python**: emula VRAM/CGRAM/WRAM e os
-   primitivos de carga do jogo para gerar cada tela pixel-perfect — que
-   viram os assets do rescomp.
-4. **Reimplementação em C** usando as constantes e tabelas extraídas do
-   ROM (nunca valores "de olho").
-5. **Verificação lado a lado** com a ROM SNES rodando no mesmo emulador,
-   até medição de áudio por autocorrelação de WAV dumpado.
+1. **Custom 65816 tracer** (`tools/trace65816.py`): recursive-descent
+   disassembly from the vectors, tracking REP/SEP to size immediates,
+   with jump tables fed in manually.
+2. **Reverse-engineered the formats**: custom 4-mode LZSS compressor,
+   48-slot object system, screen scripts, a text renderer that uses a
+   2bpp plane as a framebuffer, the SPC700 sound driver.
+3. **Python screen simulator**: emulates VRAM/CGRAM/WRAM and the game's
+   load primitives to generate every screen pixel-perfect — which become
+   the rescomp assets.
+4. **Reimplementation in C** using the constants and tables extracted
+   from the ROM (never eyeballed values).
+5. **Side-by-side verification** against the SNES ROM running in the same
+   emulator, down to audio measurement by autocorrelation of dumped WAV.
 
-## Licença e legal
+## License and legal
 
-O código deste repositório (reimplementação, ferramentas, scripts) é
-**MIT** — veja [`LICENSE`](LICENSE). Use como quiser.
+The code in this repository (reimplementation, tools, scripts) is **MIT**
+— see [`LICENSE`](LICENSE). Use it however you like.
 
-*Hong Kong 97* é obra de seus autores originais. Este repositório não
-contém nem redistribui nenhum asset do jogo: gráficos, música e tabelas
-são extraídos da **sua** cópia da ROM em tempo de build. Os arquivos em
-`res/egg/` (avatar, logo e jingle do canal pixelpuro) são marca do autor
-do port e não fazem parte da licença MIT.
+*Hong Kong 97* is the work of its original authors. This repository does
+not contain or redistribute any of the game's assets: graphics, music and
+tables are extracted from **your** copy of the ROM at build time. A few
+author-owned, channel-branded assets under `res/` are trademarks of the
+port's author and are not covered by the MIT license.

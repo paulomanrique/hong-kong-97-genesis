@@ -1,27 +1,27 @@
-// Hong Kong 97 — port para Mega Drive (SGDK), reimplementado a partir
-// do disassembly da ROM SNES (docs/mapping.md e disasm/hk97_trace.asm).
+// Hong Kong 97 — Mega Drive port (SGDK), reimplemented from the SNES
+// ROM disassembly (docs/mapping.md and disasm/hk97_trace.asm).
 //
-// Fluxo original: RESET -> titulo/idioma/historia (uma vez) ->
-//   loop { paginas intro -> gameplay -> game over }.
-// Video: H32 (256x224), foto no plano B (PAL0), texto no plano A (PAL2),
-// sprites PAL1, HUD/digitos PAL3.
+// Original flow: RESET -> title/language/story (once) ->
+//   loop { intro pages -> gameplay -> game over }.
+// Video: H32 (256x224), photo on plane B (PAL0), text on plane A (PAL2),
+// sprites PAL1, HUD/digits PAL3.
 #include <genesis.h>
 #include "resources.h"
 #include "main.h"
 
-u16 g_lang;                       // 0=ja 1=zh 2=en (3=CM -> telas extra)
-bool g_cheat;                     // "modo cheteiro" (codigo Konami)
+u16 g_lang;                       // 0=ja 1=zh 2=en (3=CM -> extra screens)
+bool g_cheat;                     // cheat mode (Konami code)
 
-u16 g_tileNext;                   // alocador sequencial de tiles VRAM
-u16 g_palTarget[64];              // paletas-alvo: aplicadas so no fade-in
-                                  // (tela fica preta enquanto carrega)
+u16 g_tileNext;                   // sequential VRAM tile allocator
+u16 g_palTarget[64];              // target palettes: applied only on fade-in
+                                  // (screen stays black while loading)
 
 void screenClear(void)
 {
     VDP_clearPlane(BG_A, TRUE);
     VDP_clearPlane(BG_B, TRUE);
-    // base 16 (nao usamos a fonte do sistema): fotos completas chegam a
-    // ~896 tiles e precisam caber antes da regiao do sprite engine
+    // base 16 (we don't use the system font): full photos reach ~896
+    // tiles and must fit before the sprite engine's region
     g_tileNext = 16;
     memset(g_palTarget, 0, sizeof(g_palTarget));
 }
@@ -47,7 +47,7 @@ void drawText(const Image *img)
     g_tileNext += img->tileset->numTile;
 }
 
-// $C8E3: espera N frames ou botao (0xFFFF = so botao). TRUE se botao.
+// $C8E3: wait N frames or a button (0xFFFF = button only). TRUE if button.
 bool waitFramesOrButton(u16 frames)
 {
     JOY_update();
@@ -67,7 +67,7 @@ bool waitFramesOrButton(u16 frames)
     return FALSE;
 }
 
-// aplica as paletas-alvo com fade-in a partir do preto
+// apply the target palettes with a fade-in from black
 void showFadeIn(void)
 {
     u16 black[64];
@@ -81,7 +81,7 @@ void showFadeOut(void)
     PAL_fadeOut(0, 63, 15, FALSE);
 }
 
-// -------------------------------------------------- titulo / idioma
+// -------------------------------------------------- title / language
 static const Image *const STORY_TXT[3][3] = {
     { &txt_s1_l0, &txt_s2_l0, &txt_s3_l0 },
     { &txt_s1_l1, &txt_s2_l1, &txt_s3_l1 },
@@ -103,10 +103,10 @@ static void showLang3Screens(void)
     }
 }
 
-// ------------------------------------------ "modo cheteiro" (easter egg)
-// codigo Konami na tela de titulo (cartao HK97/(C)1995, 1a pagina da
-// intro): avatar + logo do canal + jingle, e liga os cheats
-// (invencivel + turbo segurando A).
+// ------------------------------------------ cheat mode (easter egg)
+// Konami code on the title screen (HK97/(C)1995 card, the 1st intro
+// page): avatar + channel logo + jingle, and turns on the cheats
+// (invincible + turbo while holding A).
 static const u16 KONAMI[10] = {
     BUTTON_UP, BUTTON_UP, BUTTON_DOWN, BUTTON_DOWN, BUTTON_LEFT,
     BUTTON_RIGHT, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_B, BUTTON_A
@@ -119,11 +119,11 @@ static void showEggScreen(void)
     setPalTarget(PAL0, img_egg_avatar.palette->data);
     VDP_drawImageEx(BG_B, &img_egg_avatar,
                     TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, g_tileNext),
-                    8, 6, FALSE, TRUE);          // 128x128 centralizado
+                    8, 6, FALSE, TRUE);          // 128x128 centered
     g_tileNext += img_egg_avatar.tileset->numTile;
     drawText(&img_egg_txt);
     showFadeIn();
-    SND_PCM_startPlay(snd_cheteiro, sizeof(snd_cheteiro),
+    SND_PCM_startPlay(snd_egg, sizeof(snd_egg),
                       SOUND_PCM_RATE_8000, SOUND_PAN_CENTER, FALSE);
     u16 prev = JOY_readJoypad(JOY_1);
     bool musicBack = FALSE;
@@ -187,8 +187,8 @@ static u16 languageSelect(void)
     return row;
 }
 
-// tela de titulo (cartao HK97): PRESS START piscando, so Start avanca,
-// e o codigo Konami liga o modo cheteiro
+// title screen (HK97 card): blinking PRESS START, only Start advances,
+// and the Konami code turns on the cheat mode
 static void titleScreen(const Image *photo, const Image *txt)
 {
     u16 kstep = 0;
@@ -214,7 +214,7 @@ rebuild:
         u16 now = JOY_readJoypad(JOY_1);
         u16 pressed = now & ~prev;
         prev = now;
-        // progresso do codigo Konami (como no xevious-genesis)
+        // Konami code progress
         if (pressed)
         {
             if (pressed & KONAMI[kstep])
@@ -234,7 +234,7 @@ rebuild:
         }
         if (pressed & BUTTON_START)
             break;
-        // pisca o PRESS START a cada 32 frames
+        // blink PRESS START every 32 frames
         blink++;
         if ((blink & 31) == 0)
         {
@@ -254,13 +254,13 @@ rebuild:
 static void titleSequence(void)
 {
     u16 row = languageSelect();
-    if (row == 3)                      // "CM": telas extra e cai p/ ja
+    if (row == 3)                      // "CM": extra screens, falls to ja
     {
         showLang3Screens();
         row = 0;
     }
     g_lang = row;
-    // 3 paginas de historia (texto puro, avanca com botao)
+    // 3 story pages (plain text, advances with a button)
     for (u16 p = 0; p < 3; p++)
     {
         screenClear();
@@ -271,7 +271,7 @@ static void titleSequence(void)
     }
 }
 
-// -------------------------------------------------- paginas intro
+// -------------------------------------------------- intro pages
 static void introPages(void)
 {
     static const Image *const photos[5] = {
@@ -284,8 +284,8 @@ static void introPages(void)
         { &txt_i4_l0, &txt_i4_l1, &txt_i4_l2 },
         { &txt_i5_l0, &txt_i5_l1, &txt_i5_l2 },
     };
-    // pagina 1 = tela de titulo: PRESS START + codigo Konami (cheteiro);
-    // as demais avancam com botao ou 240 frames (modo manual, $C0BF)
+    // page 1 = title screen: PRESS START + Konami code (cheat); the
+    // others advance with a button or 240 frames (manual mode, $C0BF)
     titleScreen(photos[0], txts[0][g_lang]);
     bool manual = FALSE;
     for (u16 p = 1; p < 5; p++)
@@ -329,7 +329,7 @@ int main(bool hard)
     SPR_init();
     JOY_init();
 
-    // musica: unico audio do jogo, loop infinito desde o boot
+    // music: the game's only audio, infinite loop from boot
     SND_PCM_loadDriver(TRUE);
     SND_PCM_startPlay(snd_music, sizeof(snd_music), SOUND_PCM_RATE_8000,
                       SOUND_PAN_CENTER, TRUE);

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Gera os assets do "modo cheteiro" (easter egg, mesmo do xevious-genesis).
+"""Generate the easter-egg assets (channel-branded, like xevious-genesis).
 
-Entradas (res/egg/, assets do canal): avatar.jpg, logo.png, sound.mp3.
-Saidas:
-  res/md/egg_avatar.png   avatar 128x128, 16 cores (plano B, PAL0)
-  res/md/egg_overlay.png  256x224: logo topo + frase embaixo, indice 0
-                          transparente (plano A, PAL2)
-  res/music/cheteiro.wav  jingle 8kHz mono (via ffmpeg)
+Inputs (res/egg/, channel assets): avatar.jpg, logo.png, sound.mp3.
+Outputs:
+  res/md/egg_avatar.png      128x128 avatar, 16 colors (plane B, PAL0)
+  res/md/egg_overlay.png     256x224: logo on top + catchphrase below,
+                             index 0 transparent (plane A, PAL2)
+  res/music/egg_jingle.wav   8kHz mono jingle (via ffmpeg)
 """
 import subprocess
 import sys
@@ -19,13 +19,16 @@ EGG = ROOT / "res" / "egg"
 MD = ROOT / "res" / "md"
 MUS = ROOT / "res" / "music"
 
+# displayed catchphrase (channel content, intentionally kept as-is)
+CATCHPHRASE = "Eu sou cheteiro!!!"
+
 
 def main() -> int:
     MD.mkdir(parents=True, exist_ok=True)
     MUS.mkdir(parents=True, exist_ok=True)
 
-    # ---- avatar central 128x128, 15 cores + indice 0 = PRETO (o indice 0
-    # da paleta vira a cor de backdrop da tela -> precisa ser preto)
+    # ---- 128x128 center avatar, 15 colors + index 0 = BLACK (palette
+    # index 0 becomes the screen backdrop color -> must be black)
     av = Image.open(EGG / "avatar.jpg").convert("RGB")
     av = av.resize((128, 128), Image.LANCZOS)
     q = av.quantize(colors=15, method=Image.Quantize.MEDIANCUT)
@@ -40,11 +43,11 @@ def main() -> int:
     out_av.save(MD / "egg_avatar.png")
     print("egg_avatar.png")
 
-    # ---- overlay 256x224: logo (topo) + "Eu sou cheteiro!!!" (base)
+    # ---- 256x224 overlay: logo (top) + catchphrase (bottom)
     ov = Image.new("RGBA", (256, 224), (0, 0, 0, 0))
     logo = Image.open(EGG / "logo.png").convert("RGBA")
-    # o PNG do logo tem fundo cinza-claro opaco: chroma key (claro e
-    # dessaturado -> transparente)
+    # the logo PNG has an opaque light-gray background: chroma key it
+    # (bright and desaturated -> transparent)
     lp = logo.load()
     for y in range(logo.height):
         for x in range(logo.width):
@@ -60,12 +63,12 @@ def main() -> int:
         font = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 22)
     except OSError:
         font = ImageFont.load_default()
-    msg = "Eu sou cheteiro!!!"
-    box = draw.textbbox((0, 0), msg, font=font)
+    box = draw.textbbox((0, 0), CATCHPHRASE, font=font)
     tw = box[2] - box[0]
-    draw.text(((256 - tw) // 2, 192), msg, fill=(255, 222, 0), font=font)
+    draw.text(((256 - tw) // 2, 192), CATCHPHRASE, fill=(255, 222, 0),
+              font=font)
 
-    # indexado com 0 transparente
+    # indexed with 0 transparent
     rgb = ov.convert("RGB")
     q = rgb.quantize(colors=15, method=Image.Quantize.MEDIANCUT)
     pal = q.getpalette()[:45]
@@ -81,12 +84,12 @@ def main() -> int:
     out.save(MD / "egg_overlay.png")
     print("egg_overlay.png")
 
-    # ---- jingle: mp3 -> wav 8kHz mono s16
+    # ---- jingle: mp3 -> 8kHz mono s16 wav
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error",
                     "-i", str(EGG / "sound.mp3"),
                     "-ar", "8000", "-ac", "1", "-c:a", "pcm_s16le",
-                    str(MUS / "cheteiro.wav")], check=True)
-    print("cheteiro.wav")
+                    str(MUS / "egg_jingle.wav")], check=True)
+    print("egg_jingle.wav")
     return 0
 
 

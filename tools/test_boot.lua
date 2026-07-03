@@ -1,8 +1,8 @@
--- teste de boot: roda N frames, tira screenshot e sai.
+-- boot test: runs N frames, takes a screenshot and exits.
 local base = "C:\\Users\\pmanr\\Code\\hong-kong-97-genesis\\work\\"
 local frame = 0
 
-emu.log("script carregado")
+emu.log("script loaded")
 
 local function onFrame()
     frame = frame + 1
@@ -17,7 +17,7 @@ local function onFrame()
             f:close()
             emu.log("screenshot ok, " .. #png .. " bytes")
         else
-            emu.log("io.open falhou")
+            emu.log("io.open failed")
         end
     end
     if frame >= 320 then

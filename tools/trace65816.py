@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Disassembler 65816 por descida recursiva para a ROM LoROM de Hong Kong 97.
+"""Recursive-descent 65816 disassembler for the Hong Kong 97 LoROM.
 
-Percorre o codigo a partir dos vetores (RESET/NMI/IRQ), acompanhando as flags
-M/X (REP/SEP) para dimensionar imediatos. Tudo que nao for alcancado e tratado
-como dados. Escreve anotacoes para registradores de PPU/CPU ($21xx/$42xx/$43xx)
-para facilitar achar DMAs (origem dos tiles/paletas no ROM).
+Walks the code from the vectors (RESET/NMI/IRQ), tracking the M/X flags
+(REP/SEP) to size immediates. Anything not reached is treated as data. It
+annotates PPU/CPU registers ($21xx/$42xx/$43xx) to make DMAs easier to find
+(the source of tiles/palettes in the ROM).
 
-Uso: python tools/trace65816.py work/hk97.sfc -o disasm/hk97_trace.asm
+Usage: python tools/trace65816.py work/hk97.sfc -o disasm/hk97_trace.asm
 """
 import argparse
 import sys
 from pathlib import Path
 
-# ---------------------------------------------------------------- mapeamento
+# ---------------------------------------------------------------- mapping
 
 def lorom_to_file(addr24: int) -> int | None:
-    """Endereco SNES (bank<<16|addr) -> offset no arquivo, ou None se fora."""
+    """SNES address (bank<<16|addr) -> file offset, or None if out of range."""
     bank = (addr24 >> 16) & 0xFF
     addr = addr24 & 0xFFFF
     b = bank & 0x7F
@@ -161,30 +161,30 @@ for ch in range(8):
         HW_REGS[b + off] = f"{nm}{ch}"
 
 
-# Jump tables conhecidas desta ROM (alvos de JMP (abs,X) / JML [$00]).
-# (nome, endereco snes da tabela, n entradas, m, x)
-# m/x = estado das flags na entrada dos handlers (True = 8 bits).
+# Known jump tables in this ROM (targets of JMP (abs,X) / JML [$00]).
+# (name, snes address of the table, n entries, m, x)
+# m/x = flag state on entry to the handlers (True = 8 bits).
 KNOWN_JMPTABLES = [
-    ("Decomp",    0x809DE5, 4, True,  True),   # modos do descompressor
-    ("Decomp3",   0x809DFD, 4, True,  True),   # sub-modos do modo 3
-    ("PlayerSt",  0x80A811, 3, True,  True),   # estado do player ($0ED6)
-    ("ColPlayer", 0x80ACA6, 0, True,  True),   # colisao inimigo x player (n via $AD62)
-    ("ColShot",   0x80AE74, 0, True,  True),   # colisao inimigo x tiro   (n via $AF6A)
-    ("Story1",    0x80BD15, 3, True,  True),   # pagina 1 da historia, por idioma
+    ("Decomp",    0x809DE5, 4, True,  True),   # decompressor modes
+    ("Decomp3",   0x809DFD, 4, True,  True),   # mode-3 sub-modes
+    ("PlayerSt",  0x80A811, 3, True,  True),   # player state ($0ED6)
+    ("ColPlayer", 0x80ACA6, 0, True,  True),   # enemy x player collision (n via $AD62)
+    ("ColShot",   0x80AE74, 0, True,  True),   # enemy x shot collision   (n via $AF6A)
+    ("Story1",    0x80BD15, 3, True,  True),   # story page 1, per language
     ("Story2",    0x80BD46, 3, True,  True),
     ("Story3",    0x80BD77, 3, True,  True),
-    ("GameBG",    0x80BE09, 7, True,  True),   # 7 fotos de fundo do gameplay
-    ("Txt1",      0x80C72E, 3, True,  True),   # textos por idioma (paginas intro)
+    ("GameBG",    0x80BE09, 7, True,  True),   # 7 gameplay background photos
+    ("Txt1",      0x80C72E, 3, True,  True),   # per-language texts (intro pages)
     ("Txt2",      0x80C75F, 3, True,  True),
     ("Txt3",      0x80C790, 3, True,  True),
     ("Txt4",      0x80C7C1, 3, True,  True),
 ]
-# Tabelas de handlers de objetos: bank em $8ABA (15 bytes), addr em $8AC9
-# (15 words). Entrada "init" = addr-3, "run" = addr. Chamados com REP #$30.
+# Object handler tables: bank at $8ABA (15 bytes), addr at $8AC9
+# (15 words). "init" entry = addr-3, "run" = addr. Called with REP #$30.
 OBJ_BANK_TAB = 0x008ABA
 OBJ_ADDR_TAB = 0x008AC9
 OBJ_NTYPES = 15
-# Tabelas tipo->indice de handler de colisao
+# type->collision-handler-index tables
 COL_PLAYER_IDX = 0x00AD62   # 48 bytes
 COL_SHOT_IDX = 0x00AF6A
 
@@ -194,7 +194,7 @@ def main() -> int:
     ap.add_argument("rom")
     ap.add_argument("-o", "--out", default="disasm/hk97_trace.asm")
     ap.add_argument("--no-tables", action="store_true",
-                    help="ignora as jump tables conhecidas")
+                    help="ignore the known jump tables")
     args = ap.parse_args()
 
     rom = Path(args.rom).read_bytes()
@@ -223,11 +223,11 @@ def main() -> int:
             for i in range(n):
                 tgt = bank | rd_vec(toff + 2 * i)
                 extra.append((f"{name}_{i}", tgt, m, x))
-        # objeto tipo 5 (boss): handler inicial em $A355 (campos $05E0/$0940).
-        # Obs.: no objeto tipo 6 (cursor de menu) esses campos apontam para
-        # DADOS ($BD01 = tabela de posicoes do cursor), nao codigo.
+        # object type 5 (boss): initial handler at $A355 (fields $05E0/$0940).
+        # Note: for object type 6 (menu cursor) these fields point to DATA
+        # ($BD01 = cursor position table), not code.
         extra.append(("Obj5Main", 0x80A355, True, True))
-        # retorno empilhado por PEA antes do JML p/ handler (montagem OAM)
+        # return pushed by PEA before the JML to a handler (OAM assembly)
         extra.append(("DrawObj", 0x8085CD, False, False))  # PEA $85CC -> RTL +1
         boff = lorom_to_file(OBJ_BANK_TAB | 0x800000)
         aoff = lorom_to_file(OBJ_ADDR_TAB | 0x800000)
@@ -237,7 +237,7 @@ def main() -> int:
             extra.append((f"ObjRun_{i:02X}", bank | addr, False, False))
             extra.append((f"ObjInit_{i:02X}", bank | (addr - 3), False, False))
 
-    # estado: addr24 -> (m, x) na entrada
+    # state: addr24 -> (m, x) on entry
     visited: dict[int, tuple] = {}   # addr24 -> (length, text)
     labels: dict[int, str] = {}
     indirect_jumps: list[int] = []
@@ -278,7 +278,7 @@ def main() -> int:
             bank = addr >> 16
             nxt = (addr & 0xFF0000) | ((addr + ln) & 0xFFFF)
 
-            # formatacao
+            # formatting
             note = ""
             if mode in ("abs", "absx", "absy", "ind", "iax") and mn not in (
                     "JMP", "JSR", "JML"):
@@ -358,10 +358,10 @@ def main() -> int:
                 if operand & 0x10:
                     x = False
             elif mn == "XCE":
-                # heuristica: CLC/XCE -> nativo (flags mantidas M=X=1 ate REP)
+                # heuristic: CLC/XCE -> native (flags kept M=X=1 until REP)
                 pass
 
-            # fluxo
+            # control flow
             if mn in ("RTS", "RTL", "RTI", "STP"):
                 break
             if mn == "BRA" or mn == "BRL":
@@ -401,14 +401,14 @@ def main() -> int:
                 break
             addr = nxt
 
-    # ------------------------------------------------------------- saida
+    # ------------------------------------------------------------- output
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     lines = []
-    lines.append(f"; trace de {args.rom} — {len(visited)} instrucoes")
-    lines.append(f"; vetores: " + ", ".join(f"{n}=${v:04X}" for n, v in entries))
+    lines.append(f"; trace of {args.rom} — {len(visited)} instructions")
+    lines.append(f"; vectors: " + ", ".join(f"{n}=${v:04X}" for n, v in entries))
     if indirect_jumps:
-        lines.append("; JUMPS INDIRETOS (nao seguidos): " +
+        lines.append("; INDIRECT JUMPS (not followed): " +
                      ", ".join(f"${a:06X}" for a in indirect_jumps))
     lines.append("")
 
@@ -428,9 +428,9 @@ def main() -> int:
         lines.append(f"  ${a:06X}  {hexs:<12} {txt}")
         prev_end = (a & 0xFF0000) | ((a + ln) & 0xFFFF)
 
-    # regioes de dados (nao cobertas) no arquivo
+    # data regions (not covered) in the file
     lines.append("")
-    lines.append("; ---- regioes NAO alcancadas (dados) ----")
+    lines.append("; ---- UNREACHED regions (data) ----")
     i = 0
     n = len(rom)
     while i < n:
@@ -448,8 +448,8 @@ def main() -> int:
                          f"(snes ${bank:02X}:{a:04X})  {j - i} bytes")
         i = j
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"ok: {out}  ({len(visited)} instrucoes, "
-          f"{len(indirect_jumps)} jumps indiretos)")
+    print(f"ok: {out}  ({len(visited)} instructions, "
+          f"{len(indirect_jumps)} indirect jumps)")
     return 0
 
 

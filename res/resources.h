@@ -4,7 +4,7 @@
 #define _RES_RESOURCES_H_
 
 extern const u8 snd_music[44032];
-extern const u8 snd_cheteiro[33024];
+extern const u8 snd_egg[33024];
 extern const Image bg_game0;
 extern const Image bg_game1;
 extern const Image bg_game2;

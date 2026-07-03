@@ -1,5 +1,5 @@
-﻿-- BizHawk: referencia do SNES original nos mesmos marcos do bh_test.lua.
--- Uso: EmuHawk.exe --lua=tools\bh_ref.lua work\hk97.sfc
+﻿-- BizHawk: original SNES reference at the same milestones as bh_test.lua.
+-- Usage: EmuHawk.exe --lua=tools\bh_ref.lua work\hk97.sfc
 local base = "C:\\Users\\pmanr\\Code\\hong-kong-97-genesis\\work\\ref_"
 local logf = io.open(base .. "log.txt", "w")
 
@@ -23,7 +23,7 @@ local function shot(name)
     log("shot " .. name)
 end
 
-log("inicio")
+log("start")
 local ok, err = pcall(function()
     client.speedmode(800)
     run(240)          shot("01_langselect")
@@ -47,8 +47,8 @@ local ok, err = pcall(function()
     run(600)
     shot("13_late")
 end)
-if not ok then log("ERRO: " .. tostring(err)) end
-log("FIM")
+if not ok then log("ERROR: " .. tostring(err)) end
+log("DONE")
 logf:close()
 client.exit()
 
