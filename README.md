@@ -59,9 +59,23 @@ tarde para trapacear.
 
 Pré-requisitos: [SGDK 2.11](https://github.com/Stephane-D/SGDK) em
 `C:\SGDK`, Python 3 + Pillow, JDK (para o rescomp), ffmpeg (só para o
-easter egg), e a sua cópia da ROM
-`Hong Kong '97 (Japan) (En,Ja,Zh-Hant) (CM) (Unl)` — ajuste o caminho do
-zip em `tools/unpack_rom.py` (o SHA1 é validado).
+easter egg), e a sua cópia da ROM original do SNES.
+
+### A ROM correta
+
+O pipeline valida o SHA1 e recusa qualquer outro dump. É o dump do
+conjunto **No-Intro** (Nintendo - Super Nintendo Entertainment System):
+
+| Campo | Valor |
+|---|---|
+| Nome (No-Intro) | `Hong Kong '97 (Japan) (En,Ja,Zh-Hant) (CM) (Unl).sfc` |
+| Tamanho | 524.288 bytes (4 Mbit, LoROM, sem copier header) |
+| CRC32 | `C6A95816` |
+| MD5 | `0C9D4BCF530DC77E07308B7FD201389C` |
+| SHA-1 | `6B518A19ACEA46EC62B7D7CE6604013F62A6906E` |
+
+Ajuste o caminho do zip em `tools/unpack_rom.py` para onde estiver a sua
+cópia (aceita o zip do No-Intro com o `.sfc` dentro).
 
 ```powershell
 python tools\unpack_rom.py        # extrai/valida a ROM -> work/
@@ -121,9 +135,13 @@ lições em [`docs/recado-proximo-port.md`](docs/recado-proximo-port.md)):
 5. **Verificação lado a lado** com a ROM SNES rodando no mesmo emulador,
    até medição de áudio por autocorrelação de WAV dumpado.
 
-## Legal
+## Licença e legal
 
-Projeto de estudo/preservação, sem fins comerciais. *Hong Kong 97* é
-obra de seus autores originais; este repositório contém apenas código
-original de reimplementação e ferramentas — os assets do jogo nunca são
-redistribuídos e permanecem na sua cópia da ROM.
+O código deste repositório (reimplementação, ferramentas, scripts) é
+**MIT** — veja [`LICENSE`](LICENSE). Use como quiser.
+
+*Hong Kong 97* é obra de seus autores originais. Este repositório não
+contém nem redistribui nenhum asset do jogo: gráficos, música e tabelas
+são extraídos da **sua** cópia da ROM em tempo de build. Os arquivos em
+`res/egg/` (avatar, logo e jingle do canal pixelpuro) são marca do autor
+do port e não fazem parte da licença MIT.
