@@ -104,8 +104,9 @@ static void showLang3Screens(void)
 }
 
 // ------------------------------------------ "modo cheteiro" (easter egg)
-// codigo Konami na tela de idiomas: avatar + logo do canal + jingle,
-// e liga os cheats (invencivel + turbo segurando A).
+// codigo Konami na tela de titulo (cartao HK97/(C)1995, 1a pagina da
+// intro): avatar + logo do canal + jingle, e liga os cheats
+// (invencivel + turbo segurando A).
 static const u16 KONAMI[10] = {
     BUTTON_UP, BUTTON_UP, BUTTON_DOWN, BUTTON_DOWN, BUTTON_LEFT,
     BUTTON_RIGHT, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_B, BUTTON_A
@@ -153,21 +154,10 @@ static u16 languageSelect(void)
     // MENU_CURSOR ($BD01): [?, n, X,Y0, X,Y1, X,Y2, X,Y3]
     Sprite *cur;
     s16 row = 0;
-    u16 kstep = 0;
 
-rebuild:
     screenClear();
     drawText(&txt_lang);
     setPalTarget(PAL1, pal_sprites.data);
-    // "PRESS START" centralizado embaixo (so Start confirma o menu,
-    // deixando A/B livres para o codigo Konami)
-    u16 psTiles = g_tileNext;
-    u16 psW = img_pstart.tilemap->w;
-    u16 psX = (32 - psW) / 2;
-    VDP_drawImageEx(BG_A, &img_pstart,
-                    TILE_ATTR_FULL(PAL2, TRUE, FALSE, FALSE, psTiles),
-                    psX, 26, FALSE, TRUE);
-    g_tileNext += img_pstart.tileset->numTile;
     cur = SPR_addSprite(&spr_a0D, MENU_CURSOR[2] - 8,
                         MENU_CURSOR[3 + row * 2] - 8,
                         TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
@@ -175,6 +165,48 @@ rebuild:
     showFadeIn();
     u16 prev = JOY_readJoypad(JOY_1);
     u16 animT = 0, animF = 0;
+    while (TRUE)
+    {
+        JOY_update();
+        u16 now = JOY_readJoypad(JOY_1);
+        u16 pressed = now & ~prev;
+        prev = now;
+        if (pressed & BUTTON_UP)    row = (row + 3) & 3;
+        if (pressed & BUTTON_DOWN)  row = (row + 1) & 3;
+        if (pressed & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))
+            break;
+        SPR_setPosition(cur, MENU_CURSOR[2] - 8,
+                        MENU_CURSOR[3 + row * 2] - 8);
+        if (++animT >= 8) { animT = 0; animF ^= 1; SPR_setFrame(cur, animF); }
+        SPR_update();
+        SYS_doVBlankProcess();
+    }
+    SPR_releaseSprite(cur);
+    SPR_update();
+    showFadeOut();
+    return row;
+}
+
+// tela de titulo (cartao HK97): PRESS START piscando, so Start avanca,
+// e o codigo Konami liga o modo cheteiro
+static void titleScreen(const Image *photo, const Image *txt)
+{
+    u16 kstep = 0;
+
+rebuild:
+    screenClear();
+    drawPhoto(photo);
+    drawText(txt);
+    setPalTarget(PAL3, img_pstart.palette->data);
+    u16 psTiles = g_tileNext;
+    u16 psW = img_pstart.tilemap->w;
+    u16 psX = (32 - psW) / 2;
+    VDP_drawImageEx(BG_A, &img_pstart,
+                    TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, psTiles),
+                    psX, 26, FALSE, TRUE);
+    g_tileNext += img_pstart.tileset->numTile;
+    showFadeIn();
+    u16 prev = JOY_readJoypad(JOY_1);
     u16 blink = 0;
     while (TRUE)
     {
@@ -192,8 +224,6 @@ rebuild:
                 {
                     kstep = 0;
                     g_cheat = TRUE;
-                    SPR_releaseSprite(cur);
-                    SPR_update();
                     showFadeOut();
                     showEggScreen();
                     goto rebuild;
@@ -202,13 +232,8 @@ rebuild:
             else
                 kstep = (pressed & BUTTON_UP) ? 1 : 0;
         }
-        if (pressed & BUTTON_UP)    row = (row + 3) & 3;
-        if (pressed & BUTTON_DOWN)  row = (row + 1) & 3;
         if (pressed & BUTTON_START)
             break;
-        SPR_setPosition(cur, MENU_CURSOR[2] - 8,
-                        MENU_CURSOR[3 + row * 2] - 8);
-        if (++animT >= 8) { animT = 0; animF ^= 1; SPR_setFrame(cur, animF); }
         // pisca o PRESS START a cada 32 frames
         blink++;
         if ((blink & 31) == 0)
@@ -217,17 +242,13 @@ rebuild:
                 VDP_clearTileMapRect(BG_A, psX, 26, psW, 2);
             else
                 VDP_drawImageEx(BG_A, &img_pstart,
-                                TILE_ATTR_FULL(PAL2, TRUE, FALSE, FALSE,
+                                TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE,
                                                psTiles), psX, 26, FALSE,
                                 TRUE);
         }
-        SPR_update();
         SYS_doVBlankProcess();
     }
-    SPR_releaseSprite(cur);
-    SPR_update();
     showFadeOut();
-    return row;
 }
 
 static void titleSequence(void)
@@ -263,15 +284,17 @@ static void introPages(void)
         { &txt_i4_l0, &txt_i4_l1, &txt_i4_l2 },
         { &txt_i5_l0, &txt_i5_l1, &txt_i5_l2 },
     };
-    // pagina 1: 600 frames ou botao; botao liga modo manual ($C0BF)
+    // pagina 1 = tela de titulo: PRESS START + codigo Konami (cheteiro);
+    // as demais avancam com botao ou 240 frames (modo manual, $C0BF)
+    titleScreen(photos[0], txts[0][g_lang]);
     bool manual = FALSE;
-    for (u16 p = 0; p < 5; p++)
+    for (u16 p = 1; p < 5; p++)
     {
         screenClear();
         drawPhoto(photos[p]);
         drawText(txts[p][g_lang]);
         showFadeIn();
-        u16 wait = (p == 0) ? 600 : (manual ? 0xFFFF : 240);
+        u16 wait = manual ? 0xFFFF : 240;
         if (waitFramesOrButton(wait))
             manual = TRUE;
         showFadeOut();
