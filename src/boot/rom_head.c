@@ -1,26 +1,17 @@
+// Header da ROM (o SGDK usa este arquivo do projeto; titulos = 48 chars).
 #include "genesis.h"
 
 __attribute__((externally_visible))
 const ROMHeader rom_header = {
-#if (ENABLE_BANK_SWITCH != 0)
-    "SEGA SSF        ",
-#elif (MODULE_MEGAWIFI != 0)
-    "SEGA MEGAWIFI   ",
-#else
     "SEGA MEGA DRIVE ",
-#endif
-    "(C)SGDK 2024    ",
-    "SAMPLE PROGRAM                                  ",
-    "SAMPLE PROGRAM                                  ",
-    "GM 00000000-00",
+    "(C)PIXELPURO 26 ",
+    "HONG KONG 97                                    ",
+    "HONG KONG 97                                    ",
+    "GM HK970000-01",
     0x000,
-    "JD              ",
+    "J               ",
     0x00000000,
-#if (ENABLE_BANK_SWITCH != 0)
-    0x003FFFFF,
-#else
     0x000FFFFF,
-#endif
     0xE0FF0000,
     0xE0FFFFFF,
     "RA",
@@ -28,6 +19,6 @@ const ROMHeader rom_header = {
     0x00200000,
     0x0020FFFF,
     "            ",
-    "DEMONSTRATION PROGRAM                   ",
+    "PORT DO SNES / MODO CHETEIRO INCLUSO    ",
     "JUE             "
 };
