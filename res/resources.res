@@ -84,3 +84,8 @@ PALETTE pal_sprites "md/spr_a01.png"
 
 // ---- musica (loop unico do jogo, sem SFX no original; 8kHz medidos)
 WAV snd_music "music/music.wav" PCM 8000
+
+// ---- "modo cheteiro" (easter egg do canal, igual ao xevious-genesis)
+IMAGE img_egg_avatar "md/egg_avatar.png" BEST
+IMAGE img_egg_txt "md/egg_overlay.png" BEST
+WAV snd_cheteiro "music/cheteiro.wav" PCM 8000

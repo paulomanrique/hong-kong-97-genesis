@@ -10,6 +10,7 @@
 #include "main.h"
 
 u16 g_lang;                       // 0=ja 1=zh 2=en (3=CM -> telas extra)
+bool g_cheat;                     // "modo cheteiro" (codigo Konami)
 
 u16 g_tileNext;                   // alocador sequencial de tiles VRAM
 u16 g_palTarget[64];              // paletas-alvo: aplicadas so no fade-in
@@ -102,17 +103,67 @@ static void showLang3Screens(void)
     }
 }
 
+// ------------------------------------------ "modo cheteiro" (easter egg)
+// codigo Konami na tela de idiomas: avatar + logo do canal + jingle,
+// e liga os cheats (invisivel + turbo no A + invulneravel).
+static const u16 KONAMI[10] = {
+    BUTTON_UP, BUTTON_UP, BUTTON_DOWN, BUTTON_DOWN, BUTTON_LEFT,
+    BUTTON_RIGHT, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_B, BUTTON_A
+};
+
+static void showEggScreen(void)
+{
+    SND_PCM_stopPlay();
+    screenClear();
+    setPalTarget(PAL0, img_egg_avatar.palette->data);
+    VDP_drawImageEx(BG_B, &img_egg_avatar,
+                    TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, g_tileNext),
+                    8, 6, FALSE, TRUE);          // 128x128 centralizado
+    g_tileNext += img_egg_avatar.tileset->numTile;
+    drawText(&img_egg_txt);
+    showFadeIn();
+    SND_PCM_startPlay(snd_cheteiro, sizeof(snd_cheteiro),
+                      SOUND_PCM_RATE_8000, SOUND_PAN_CENTER, FALSE);
+    u16 prev = JOY_readJoypad(JOY_1);
+    bool musicBack = FALSE;
+    while (TRUE)
+    {
+        SYS_doVBlankProcess();
+        JOY_update();
+        u16 now = JOY_readJoypad(JOY_1);
+        u16 pr = now & ~prev;
+        prev = now;
+        if (!musicBack && !SND_PCM_isPlaying())
+        {
+            SND_PCM_startPlay(snd_music, sizeof(snd_music),
+                              SOUND_PCM_RATE_8000, SOUND_PAN_CENTER, TRUE);
+            musicBack = TRUE;
+        }
+        if (pr & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))
+            break;
+    }
+    if (!musicBack)
+        SND_PCM_startPlay(snd_music, sizeof(snd_music),
+                          SOUND_PCM_RATE_8000, SOUND_PAN_CENTER, TRUE);
+    showFadeOut();
+}
+
 static u16 languageSelect(void)
 {
     // MENU_CURSOR ($BD01): [?, n, X,Y0, X,Y1, X,Y2, X,Y3]
+    Sprite *cur;
+    s16 row = 0;
+    u16 kstep = 0;
+
+rebuild:
     screenClear();
     drawText(&txt_lang);
     setPalTarget(PAL1, pal_sprites.data);
-    Sprite *cur = SPR_addSprite(&spr_a0D, MENU_CURSOR[2] - 8,
-                                MENU_CURSOR[3] - 8,
-                                TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+    cur = SPR_addSprite(&spr_a0D, MENU_CURSOR[2] - 8,
+                        MENU_CURSOR[3 + row * 2] - 8,
+                        TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+    SPR_update();
     showFadeIn();
-    s16 row = 0;
     u16 prev = JOY_readJoypad(JOY_1);
     u16 animT = 0, animF = 0;
     while (TRUE)
@@ -121,9 +172,32 @@ static u16 languageSelect(void)
         u16 now = JOY_readJoypad(JOY_1);
         u16 pressed = now & ~prev;
         prev = now;
+        // progresso do codigo Konami (como no xevious-genesis)
+        bool swallow = FALSE;
+        if (pressed)
+        {
+            if (pressed == KONAMI[kstep])
+            {
+                kstep++;
+                swallow = (KONAMI[kstep - 1] & (BUTTON_A | BUTTON_B)) != 0;
+                if (kstep == 10)
+                {
+                    kstep = 0;
+                    g_cheat = TRUE;
+                    SPR_releaseSprite(cur);
+                    SPR_update();
+                    showFadeOut();
+                    showEggScreen();
+                    goto rebuild;
+                }
+            }
+            else
+                kstep = (pressed == BUTTON_UP) ? 1 : 0;
+        }
         if (pressed & BUTTON_UP)    row = (row + 3) & 3;
         if (pressed & BUTTON_DOWN)  row = (row + 1) & 3;
-        if (pressed & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))
+        if (!swallow
+            && (pressed & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)))
             break;
         SPR_setPosition(cur, MENU_CURSOR[2] - 8,
                         MENU_CURSOR[3 + row * 2] - 8);

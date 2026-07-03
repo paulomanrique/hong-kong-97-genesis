@@ -6,6 +6,7 @@
 
 extern u16 g_lang;
 extern u16 g_tileNext;
+extern bool g_cheat;
 
 void screenClear(void);
 void setPalTarget(u16 line, const u16 *colors);

@@ -4,6 +4,7 @@
 #define _RES_RESOURCES_H_
 
 extern const u8 snd_music[44032];
+extern const u8 snd_cheteiro[33024];
 extern const Image bg_game0;
 extern const Image bg_game1;
 extern const Image bg_game2;
@@ -73,5 +74,7 @@ extern const SpriteDefinition spr_a0E;
 extern const SpriteDefinition spr_a0F;
 extern const SpriteDefinition spr_a10;
 extern const Palette pal_sprites;
+extern const Image img_egg_avatar;
+extern const Image img_egg_txt;
 
 #endif // _RES_RESOURCES_H_

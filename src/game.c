@@ -42,6 +42,7 @@ static u16 seqX, seqT, seq9, seqDrop;
 static Sprite *pspr;
 static u16 bgRound;                // fundo avanca a cada partida ($1253)
 static u16 digitTiles;             // indice VRAM do tileset de digitos
+static u16 turboT;                 // cadencia do turbo do modo cheteiro
 
 static const SpriteDefinition *const ANIM_SPR[17] = {
     &spr_a00, &spr_a01, &spr_a02, &spr_a03, &spr_a04, &spr_a05,
@@ -198,7 +199,9 @@ static void updatePlayer(u16 held, u16 pressed)
 {
     if (pstate == PSTATE_DEAD)
         return;
-    if (pstate == PSTATE_FLICK)
+    if (g_cheat)                       // "modo cheteiro": Chin invisivel
+        SPR_setVisibility(pspr, HIDDEN);
+    else if (pstate == PSTATE_FLICK)
     {
         if (pflicker)
         {
@@ -221,18 +224,29 @@ static void updatePlayer(u16 held, u16 pressed)
         spawn(1, px, py);
         shots++;
     }
+    // turbo do cheteiro: segurando A, metralha (1 tiro a cada 4 frames)
+    if (g_cheat && (held & BUTTON_A) && shots < 4 && !(turboT & 3))
+    {
+        spawn(1, px, py);
+        shots++;
+    }
+    turboT++;
     if (anim != panim)
     {
         panim = anim;
         SPR_releaseSprite(pspr);
         pspr = SPR_addSprite(ANIM_SPR[anim], px, py,
                              TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (g_cheat)
+            SPR_setVisibility(pspr, HIDDEN);
     }
     sprCenter(pspr, ANIM_SPR[panim], px, py);
 }
 
 static void playerHit(u8 mode, Obj *src)
 {
+    if (g_cheat)                       // cheteiro nao morre
+        return;
     if (pstate != PSTATE_ALIVE)
         return;
     switch (mode)
