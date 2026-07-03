@@ -159,6 +159,15 @@ rebuild:
     screenClear();
     drawText(&txt_lang);
     setPalTarget(PAL1, pal_sprites.data);
+    // "PRESS START" centralizado embaixo (so Start confirma o menu,
+    // deixando A/B livres para o codigo Konami)
+    u16 psTiles = g_tileNext;
+    u16 psW = img_pstart.tilemap->w;
+    u16 psX = (32 - psW) / 2;
+    VDP_drawImageEx(BG_A, &img_pstart,
+                    TILE_ATTR_FULL(PAL2, TRUE, FALSE, FALSE, psTiles),
+                    psX, 26, FALSE, TRUE);
+    g_tileNext += img_pstart.tileset->numTile;
     cur = SPR_addSprite(&spr_a0D, MENU_CURSOR[2] - 8,
                         MENU_CURSOR[3 + row * 2] - 8,
                         TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
@@ -166,6 +175,7 @@ rebuild:
     showFadeIn();
     u16 prev = JOY_readJoypad(JOY_1);
     u16 animT = 0, animF = 0;
+    u16 blink = 0;
     while (TRUE)
     {
         JOY_update();
@@ -173,13 +183,11 @@ rebuild:
         u16 pressed = now & ~prev;
         prev = now;
         // progresso do codigo Konami (como no xevious-genesis)
-        bool swallow = FALSE;
         if (pressed)
         {
-            if (pressed == KONAMI[kstep])
+            if (pressed & KONAMI[kstep])
             {
                 kstep++;
-                swallow = (KONAMI[kstep - 1] & (BUTTON_A | BUTTON_B)) != 0;
                 if (kstep == 10)
                 {
                     kstep = 0;
@@ -192,16 +200,27 @@ rebuild:
                 }
             }
             else
-                kstep = (pressed == BUTTON_UP) ? 1 : 0;
+                kstep = (pressed & BUTTON_UP) ? 1 : 0;
         }
         if (pressed & BUTTON_UP)    row = (row + 3) & 3;
         if (pressed & BUTTON_DOWN)  row = (row + 1) & 3;
-        if (!swallow
-            && (pressed & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)))
+        if (pressed & BUTTON_START)
             break;
         SPR_setPosition(cur, MENU_CURSOR[2] - 8,
                         MENU_CURSOR[3 + row * 2] - 8);
         if (++animT >= 8) { animT = 0; animF ^= 1; SPR_setFrame(cur, animF); }
+        // pisca o PRESS START a cada 32 frames
+        blink++;
+        if ((blink & 31) == 0)
+        {
+            if (blink & 32)
+                VDP_clearTileMapRect(BG_A, psX, 26, psW, 2);
+            else
+                VDP_drawImageEx(BG_A, &img_pstart,
+                                TILE_ATTR_FULL(PAL2, TRUE, FALSE, FALSE,
+                                               psTiles), psX, 26, FALSE,
+                                TRUE);
+        }
         SPR_update();
         SYS_doVBlankProcess();
     }

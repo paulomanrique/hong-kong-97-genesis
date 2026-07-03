@@ -54,6 +54,7 @@ extern const Image txt_gover1;
 extern const Image txt_gover2;
 extern const Image txt_gover3;
 extern const Image txt_hud;
+extern const Image img_pstart;
 extern const TileSet ts_digits;
 extern const Palette pal_digits;
 extern const SpriteDefinition spr_a00;

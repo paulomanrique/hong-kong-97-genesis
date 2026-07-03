@@ -147,6 +147,25 @@ def main() -> int:
         sheet.save(MD / f"spr_a{a:02X}.png")
         print(f"spr_a{a:02X}.png  celula {cw}x{ch}, {len(imgs)} frames")
 
+    # ---- "PRESS START" (menu agora confirma so com Start)
+    from PIL import ImageDraw, ImageFont
+    try:
+        fnt = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 14)
+    except OSError:
+        fnt = ImageFont.load_default()
+    tmp = Image.new("RGB", (160, 16), (0, 0, 0))
+    dr = ImageDraw.Draw(tmp)
+    msg = "PRESS  START"
+    box = dr.textbbox((0, 0), msg, font=fnt)
+    tw = ((box[2] - box[0]) + 7) // 8 * 8
+    # indice 2 = branco (mesmo indice do texto do menu na paleta PAL2)
+    ps = Image.new("P", (tw, 16), 0)
+    ps.putpalette([255, 0, 255, 0, 0, 0, 255, 255, 255] + [0] * (768 - 9))
+    psd = ImageDraw.Draw(ps)
+    psd.text((0, 1), msg, fill=2, font=fnt)
+    ps.save(MD / "press_start.png")
+    print("press_start.png")
+
     # ---- digitos do placar (tabela $B601: 4 words por digito, 2x2 tiles)
     # entradas usam a linha de paleta 5 (ex.: $1402 -> pal=(e>>10)&7 = 5)
     tiles = decompress(rom, 0x848600)

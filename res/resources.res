@@ -58,6 +58,9 @@ IMAGE txt_gover2 "md/txt_gameover2.png" BEST
 IMAGE txt_gover3 "md/txt_gameover3.png" BEST
 IMAGE txt_hud "md/txt_game_hud_bg0.png" BEST
 
+// ---- "PRESS START" da tela de titulo (indice 0 transparente)
+IMAGE img_pstart "md/press_start.png" BEST
+
 // ---- placar (10 digitos de 16x16 = 2x2 tiles, cortados em linha)
 TILESET ts_digits "md/digits.png" NONE
 PALETTE pal_digits "md/digits.png"
