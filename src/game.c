@@ -295,11 +295,13 @@ static void shotHit(Obj *e)
     }
 }
 
-static bool overlap(s16 ax, s16 ay, u16 aw, u16 ah,
-                    s16 bx, s16 by, u16 bw, u16 bh)
+// AABB com as bordas por-anim do original (tabela [$3E], ver gen_tables)
+static bool overlap(s16 ax, s16 ay, u8 aa, s16 bx, s16 by, u8 ba)
 {
-    return abs(ax - bx) * 2 < (s16) (aw + bw)
-        && abs(ay - by) * 2 < (s16) (ah + bh);
+    return ax - ANIM_HB_L[aa] < bx + ANIM_HB_R[ba]
+        && bx - ANIM_HB_L[ba] < ax + ANIM_HB_R[aa]
+        && ay - ANIM_HB_T[aa] < by + ANIM_HB_B[ba]
+        && by - ANIM_HB_T[ba] < ay + ANIM_HB_B[aa];
 }
 
 // $A526: boss varre X entre 0x30 e 0xD0, 1px/frame
@@ -473,19 +475,15 @@ static void collisions(void)
 {
     static const u8 COLP[15] = { 0, 0, 1, 1, 1, 4, 0, 2, 3, 1, 1,
                                  0, 0, 0, 0 };        // $AD62
-    u16 pw = ANIM_HITBOX_WH[panim] >> 8;
-    u16 ph = ANIM_HITBOX_WH[panim] & 0xFF;
     for (u16 i = 0; i < MAXOBJ; i++)
     {
         Obj *o = &objs[i];
         if (!o->type)
             continue;
-        u16 ow = ANIM_HITBOX_WH[o->anim] >> 8;
-        u16 oh = ANIM_HITBOX_WH[o->anim] & 0xFF;
         // inimigo x player
         u8 h = COLP[o->type];
         if (h && pstate == PSTATE_ALIVE
-            && overlap(px, py, pw, ph, o->x, o->y, ow, oh))
+            && overlap(px, py, panim, o->x, o->y, o->anim))
         {
             // boss so machuca fora do flash-in/morte ($0ECE)
             if (o->type != 5 || (o->st0 >= 1 && o->st0 <= 5))
@@ -500,9 +498,7 @@ static void collisions(void)
                 Obj *s = &objs[j];
                 if (s->type != 1)
                     continue;
-                u16 sw = ANIM_HITBOX_WH[s->anim] >> 8;
-                u16 sh = ANIM_HITBOX_WH[s->anim] & 0xFF;
-                if (overlap(s->x, s->y, sw, sh, o->x, o->y, ow, oh))
+                if (overlap(s->x, s->y, s->anim, o->x, o->y, o->anim))
                 {
                     shots--;
                     kill(s);
@@ -524,8 +520,8 @@ void runGame(void)
     drawPhoto(GAMEBG[curBg]);
     bgRound = (bgRound + 1) % 6;
     drawText(&txt_hud);
-    PAL_setPalette(PAL1, pal_sprites.data, DMA);
-    PAL_setPalette(PAL3, pal_digits.data, DMA);
+    setPalTarget(PAL1, pal_sprites.data);
+    setPalTarget(PAL3, pal_digits.data);
     digitTiles = g_tileNext;
     g_tileNext += ts_digits.numTile;
     VDP_loadTileSet(&ts_digits, digitTiles, DMA);

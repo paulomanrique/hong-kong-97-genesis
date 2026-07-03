@@ -3,10 +3,11 @@
 
 O jogo tem um unico sample (loop infinito da musica), sem SFX.
 Upload IPL: driver em APU $0800, DIR em $3C00 (start=loop=$3C10),
-dados BRR em $3C10 (0x60AE bytes). Taxa assumida: 16000 Hz (pitch SPC
-$0800) — validar de ouvido contra o jogo real e ajustar se preciso.
+dados BRR em $3C10 (0x60AE bytes). Taxa: 8000 Hz — medida por
+autocorrelacao do audio dumpado do SNES no BizHawk (loop de 5.61s,
+44000 samples => 7846 Hz ~ nominal 8000).
 
-Uso: python tools/extract_audio.py [--rate 16000]
+Uso: python tools/extract_audio.py [--rate 8000]
 """
 import argparse
 import struct
@@ -57,7 +58,7 @@ def decode_brr(data: bytes) -> list[int]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--rate", type=int, default=16000)
+    ap.add_argument("--rate", type=int, default=8000)
     args = ap.parse_args()
 
     rom = load_rom()

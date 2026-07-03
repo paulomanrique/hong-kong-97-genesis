@@ -82,5 +82,5 @@ SPRITE spr_a0F "md/spr_a0F.png" 2 5 NONE
 SPRITE spr_a10 "md/spr_a10.png" 2 5 NONE
 PALETTE pal_sprites "md/spr_a01.png"
 
-// ---- musica (loop unico do jogo, sem SFX no original)
-WAV snd_music "music/music.wav" PCM 16000
+// ---- musica (loop unico do jogo, sem SFX no original; 8kHz medidos)
+WAV snd_music "music/music.wav" PCM 8000

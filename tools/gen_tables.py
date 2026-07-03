@@ -108,16 +108,22 @@ def main() -> int:
     parts.append("};")
     parts.append(carr("ANIM_NFRAMES",
                       [len(meta["anims"][str(a)]) for a in nums]))
-    # hitboxes por anim (frame 0): tamanho w,h e offset (nibbles+1 etc,
-    # semantica $8088BF: w1=(lo&15)+1, h1=(lo>>4)+1... ver mapping.md)
-    hbs = []
+    # hitboxes por anim (frame 0), bordas exatas do $8088E9 (tabela [$3E]):
+    #   b3 (X): esq = ((b3&0xF)+1)*8;  dir  = (b3>>4)*8 + 8
+    #   b4 (Y): topo = ((b4&0xF)+2)*8; base = (b4>>4)*8
+    hb_l, hb_r, hb_t, hb_b = [], [], [], []
     for a in nums:
         f0 = meta["anims"][str(a)][0]
-        hs, ho = f0["hb_size"], f0["hb_off"]
-        w = ((hs & 0xF) + 1) * 2      # nibbles sao meia-largura
-        h = (((hs >> 8) & 0xF) + 1) * 2
-        hbs.append((w << 8) | h)
-    parts.append(carr("ANIM_HITBOX_WH", hbs, "u16"))
+        ho = f0["hb_off"]
+        b3, b4 = ho & 0xFF, ho >> 8
+        hb_l.append(((b3 & 0xF) + 1) * 8)
+        hb_r.append((b3 >> 4) * 8 + 8)
+        hb_t.append(((b4 & 0xF) + 2) * 8)
+        hb_b.append((b4 >> 4) * 8)
+    parts.append(carr("ANIM_HB_L", hb_l))
+    parts.append(carr("ANIM_HB_R", hb_r))
+    parts.append(carr("ANIM_HB_T", hb_t))
+    parts.append(carr("ANIM_HB_B", hb_b))
 
     parts += ["", "#endif // GAME_TABLES_H", ""]
     OUT.parent.mkdir(parents=True, exist_ok=True)

@@ -12,17 +12,25 @@
 u16 g_lang;                       // 0=ja 1=zh 2=en (3=CM -> telas extra)
 
 u16 g_tileNext;                   // alocador sequencial de tiles VRAM
+u16 g_palTarget[64];              // paletas-alvo: aplicadas so no fade-in
+                                  // (tela fica preta enquanto carrega)
 
 void screenClear(void)
 {
     VDP_clearPlane(BG_A, TRUE);
     VDP_clearPlane(BG_B, TRUE);
     g_tileNext = TILE_USER_INDEX;
+    memset(g_palTarget, 0, sizeof(g_palTarget));
+}
+
+void setPalTarget(u16 line, const u16 *colors)
+{
+    memcpy(&g_palTarget[line * 16], colors, 16 * sizeof(u16));
 }
 
 void drawPhoto(const Image *img)
 {
-    PAL_setPalette(PAL0, img->palette->data, DMA);
+    setPalTarget(PAL0, img->palette->data);
     VDP_drawImageEx(BG_B, img, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE,
                                               g_tileNext), 0, 0, FALSE, TRUE);
     g_tileNext += img->tileset->numTile;
@@ -30,7 +38,7 @@ void drawPhoto(const Image *img)
 
 void drawText(const Image *img)
 {
-    PAL_setPalette(PAL2, img->palette->data, DMA);
+    setPalTarget(PAL2, img->palette->data);
     VDP_drawImageEx(BG_A, img, TILE_ATTR_FULL(PAL2, TRUE, FALSE, FALSE,
                                               g_tileNext), 0, 0, FALSE, TRUE);
     g_tileNext += img->tileset->numTile;
@@ -56,15 +64,13 @@ bool waitFramesOrButton(u16 frames)
     return FALSE;
 }
 
-// captura o estado atual das 4 paletas e faz fade-in a partir do preto
+// aplica as paletas-alvo com fade-in a partir do preto
 void showFadeIn(void)
 {
-    u16 cols[64];
     u16 black[64];
-    PAL_getColors(0, cols, 64);
     memset(black, 0, sizeof(black));
     PAL_setColors(0, black, 64, CPU);
-    PAL_fadeIn(0, 63, cols, 15, FALSE);
+    PAL_fadeIn(0, 63, g_palTarget, 15, FALSE);
 }
 
 void showFadeOut(void)
@@ -99,7 +105,7 @@ static u16 languageSelect(void)
     // MENU_CURSOR ($BD01): [?, n, X,Y0, X,Y1, X,Y2, X,Y3]
     screenClear();
     drawText(&txt_lang);
-    PAL_setPalette(PAL1, pal_sprites.data, DMA);
+    setPalTarget(PAL1, pal_sprites.data);
     Sprite *cur = SPR_addSprite(&spr_a0D, MENU_CURSOR[2] - 8,
                                 MENU_CURSOR[3] - 8,
                                 TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
@@ -207,7 +213,7 @@ int main(bool hard)
 
     // musica: unico audio do jogo, loop infinito desde o boot
     SND_PCM_loadDriver(TRUE);
-    SND_PCM_startPlay(snd_music, sizeof(snd_music), SOUND_PCM_RATE_16000,
+    SND_PCM_startPlay(snd_music, sizeof(snd_music), SOUND_PCM_RATE_8000,
                       SOUND_PAN_CENTER, TRUE);
 
     titleSequence();
