@@ -24,6 +24,7 @@ python tools\extract_anims.py     # 61 frames de sprite + docs/anims.json
 python tools\extract_audio.py     # BRR -> res/music/music.wav
 python tools\gen_res.py           # PNGs indexados p/ rescomp em res/md/
 python tools\gen_tables.py        # tabelas de gameplay -> src/game_tables.h
+python tools\gen_egg.py           # modo cheteiro (res/egg -> md/, usa ffmpeg)
 .\build.ps1                       # SGDK -> out/rom.bin
 ```
 
@@ -54,8 +55,10 @@ disasm/     trace gerado (gitignored)
 
 Funcional de ponta a ponta: menu de idiomas (4 opções, incl. telas "CM"),
 3 histórias × 3 idiomas, 5 páginas de intro com fotos, gameplay (spawner
-fiel às tabelas, 3 tipos de inimigo, veículo, boss com 32 HP, itens
-troll, placar base-9 com o bug original do dígito 3), game over com as 3
-telas. TODO: moldura do HUD (rect $BDE7) sobre os fundos, flashes de
-COLDATA do boss, validar pitch da música de ouvido, afinar cadência do
-spawner vs original, paleta dedicada p/ sprites do boss.
+fiel às tabelas, 3 tipos de inimigo, veículo, boss com 32 HP e flash de
+COLDATA, itens troll, placar base-9 com o bug original do dígito 3, color
+math dos fundos, hitboxes exatas), game over com as 3 telas, música a
+8 kHz (taxa medida do SNES). Extra: **modo cheteiro** — código Konami
+(U U D D L R L R B A) na tela de idiomas mostra o egg do canal e liga
+Chin invisível + turbo no A + invulnerável. TODO: paleta dedicada p/
+sprites do boss (92 cores quantizadas em 15).
