@@ -199,9 +199,7 @@ static void updatePlayer(u16 held, u16 pressed)
 {
     if (pstate == PSTATE_DEAD)
         return;
-    if (g_cheat)                       // "modo cheteiro": Chin invisivel
-        SPR_setVisibility(pspr, HIDDEN);
-    else if (pstate == PSTATE_FLICK)
+    if (pstate == PSTATE_FLICK)
     {
         if (pflicker)
         {
@@ -237,15 +235,13 @@ static void updatePlayer(u16 held, u16 pressed)
         SPR_releaseSprite(pspr);
         pspr = SPR_addSprite(ANIM_SPR[anim], px, py,
                              TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-        if (g_cheat)
-            SPR_setVisibility(pspr, HIDDEN);
     }
     sprCenter(pspr, ANIM_SPR[panim], px, py);
 }
 
 static void playerHit(u8 mode, Obj *src)
 {
-    if (g_cheat)                       // cheteiro nao morre
+    if (g_cheat)                       // cheteiro e invencivel
         return;
     if (pstate != PSTATE_ALIVE)
         return;

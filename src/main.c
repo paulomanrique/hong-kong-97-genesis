@@ -105,7 +105,7 @@ static void showLang3Screens(void)
 
 // ------------------------------------------ "modo cheteiro" (easter egg)
 // codigo Konami na tela de idiomas: avatar + logo do canal + jingle,
-// e liga os cheats (invisivel + turbo no A + invulneravel).
+// e liga os cheats (invencivel + turbo segurando A).
 static const u16 KONAMI[10] = {
     BUTTON_UP, BUTTON_UP, BUTTON_DOWN, BUTTON_DOWN, BUTTON_LEFT,
     BUTTON_RIGHT, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_B, BUTTON_A
